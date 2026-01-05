@@ -265,7 +265,7 @@ def main():
     print(f"    Selected model: {selected_model}")
 
     # Start with 1 patient for testing
-    patient_ids = df['LAS_ID'].unique()[:-1]
+    patient_ids = df['LAS_ID'].unique()[:2]
     results = []
 
     for i, patient_id in enumerate(patient_ids, 1):
