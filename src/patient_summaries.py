@@ -233,7 +233,7 @@ def main():
 
     print("\n Step 2: Loading patient data...")
     try:
-        df = pd.read_pickle('../data/notes_with_embeddings.pkl')
+        df = pd.read_pickle('../data/model/notes_with_embeddings.pkl')
         df['CASENOTE_DATE'] = pd.to_datetime(df['CASENOTE_DATE'])
         print(
             f"   Loaded {len(df)} notes for {df['LAS_ID'].nunique()} patients")
@@ -348,8 +348,8 @@ def main():
             })
 
         csv_df = pd.DataFrame(csv_data)
-        csv_df.to_csv('../data/patient_summaries_vercel.csv', index=False)
-        print(f" CSV saved to: ../data/patient_summaries_vercel.csv")
+        csv_df.to_csv('../data/summary_outputs/patient_summaries_vercel.csv', index=False)
+        print(f" CSV saved to: ../data/summary_outputs/patient_summaries_vercel.csv")
 
         print(
             f"\n To process all patients, change '[:1]' to '[:]' on line 160")

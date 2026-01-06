@@ -171,6 +171,85 @@ The `vercel_llm_summaries.py` script implements a sophisticated two-tier summari
 2. **Note Consistency**: High variability in casenote depth and quality
 3. **Temporal Gaps**: Incomplete 10-year coverage for all patients
 
+
+# Redcar Patient Analysis Project  
+## Risk Classification System (Deliverables 2–4)
+
+## Overview
+This document details the implementation of a comprehensive risk classification system for longitudinal patient casenote analysis. Building upon the summary generation foundation, this phase focuses on classifying patient risk levels across 6-month intervals and aggregating these assessments into an overall 10-year risk profile with evidence-based rationales.
+
+The system addresses the critical need for structured risk assessment in social care planning, providing clinicians with actionable insights derived from often sparse and inconsistent patient documentation.
+
+---
+
+## Risk Classification Framework
+The system implements three distinct clinical risk levels, each corresponding to specific care needs and intervention requirements.
+
+### High Risk
+Patients potentially needing long-term residential or nursing care. This classification signifies severe functional decline, significant safety concerns, complex medical needs requiring 24/7 supervision, or situations where home-based care is no longer viable or safe.
+
+### Medium Risk
+Patients potentially needing home support or structured care packages. This classification indicates that while the patient requires regular assistance with daily activities, they can remain in their home environment with appropriate support systems in place.
+
+### Low Risk
+Patients potentially needing minimal or low-level support. This classification reflects patients who are largely independent, stable in their condition, and require only occasional monitoring or check-ins rather than intensive intervention.
+
+---
+
+## Technical Implementation
+
+### Adaptive Note Selection System
+Given the highly variable nature of clinical documentation (ranging from 1 to 154 notes per 6-month window in our dataset), we developed a sophisticated adaptive selection algorithm. This system intelligently determines how many notes to analyze based on window size while ensuring temporal coverage and content diversity.
+
+The selection logic employs a tiered approach:
+
+- **1–3 notes**: All notes analyzed (100% coverage)  
+- **4–20 notes**: 80–95% of notes selected  
+- **21–100 notes**: 50–75% of notes selected  
+- **101–1000 notes**: 25–40% of notes selected  
+- **1000+ notes**: Power-law sampling up to 200 notes maximum  
+
+This adaptive approach ensures that small windows receive comprehensive analysis while large windows are efficiently sampled without information loss, maintaining a balance between analytical depth and computational efficiency.
+
+---
+
+### Five-Phase Selection Process
+The system employs a sophisticated five-phase selection process to ensure comprehensive temporal coverage and content diversity:
+
+1. **Essential Temporal Anchors**  
+   Always includes the first note (baseline), last note (current state), and middle note (progression)
+
+2. **Stratified Temporal Distribution**  
+   Distributes additional selected notes evenly across the timeline, preventing clustering
+
+3. **Content-Based Enrichment**  
+   Prioritizes longer, more detailed notes as they typically contain richer clinical information
+
+4. **Semantic Diversity Optimization**  
+   Where embeddings are available, selects notes that are semantically diverse to ensure coverage of different clinical concerns
+
+5. **Completeness Assurance**  
+   Fills any remaining selection slots with evenly spaced notes to reach the target sample size
+
+---
+
+## LLM Prompt Engineering
+The core of the risk classification system uses carefully engineered prompts to guide the LLM to produce consistent, evidence-based assessments:
+
+```python
+system_prompt = """You are a clinical risk assessment specialist analyzing patient casenotes.
+Your task is to classify risk level for each 6-month period.
+
+RISK LEVEL DEFINITIONS:
+- HIGH: Likely needs long-term residential/nursing care. Indicators: severe decline, safety concerns, complex needs requiring 24/7 supervision.
+- MEDIUM: Likely needs home support/care package. Indicators: requires regular assistance but can remain at home with support.
+- LOW: Likely needs minimal/low-level support. Indicators: mostly independent, stable with occasional monitoring.
+
+Provide classification based SOLELY on evidence in the notes."""
+```
+
+
+
 ## How to Run the Repository
 ### Prerequisites
 - Python 3.8+ installed
