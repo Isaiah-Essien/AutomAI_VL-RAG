@@ -19,11 +19,6 @@ __pycache__/
 openai_key.txt
 vercel_key.txt
 
-# Data files (large and sensitive)
-data/
-*.pkl
-*.csv
-*.json
 
 # Python
 __pycache__/

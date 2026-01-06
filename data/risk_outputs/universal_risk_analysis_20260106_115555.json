@@ -1,0 +1,81 @@
+[
+  {
+    "patient_id": "10907",
+    "total_notes": 51,
+    "total_windows": 7,
+    "date_range": "2018-01-04 to 2025-10-30",
+    "window_analyses": {
+      "Window_00": {
+        "risk_level": "Low",
+        "rationale": "The client has made a minor adaptation by installing a grab rail, indicating a proactive approach to maintaining independence and stability without significant health concerns.",
+        "total_notes": 1,
+        "notes_analyzed": 1,
+        "selection_strategy": "Using all 1 notes",
+        "date_range": "2018-01-04 to 2018-01-04",
+        "coverage_percentage": 100.0
+      },
+      "Window_01": {
+        "risk_level": "Medium",
+        "rationale": "The client is seeking an OT assessment due to concerns about safety on a steep slope and has experienced near falls, indicating a need for regular assistance while still being able to maintain some independence.",
+        "total_notes": 1,
+        "notes_analyzed": 1,
+        "selection_strategy": "Using all 1 notes",
+        "date_range": "2018-12-19 to 2018-12-19",
+        "coverage_percentage": 100.0
+      },
+      "Window_02": {
+        "risk_level": "Medium",
+        "rationale": "The client has difficulty walking and is unsteady on her feet, requiring home modifications like grab rails and a handrail for safety, indicating a need for regular assistance but the ability to remain at home with support.",
+        "total_notes": 8,
+        "notes_analyzed": 6,
+        "selection_strategy": "Using 91% of notes (7/8)",
+        "date_range": "2019-01-07 to 2019-02-27",
+        "coverage_percentage": 75.0
+      },
+      "Window_05": {
+        "risk_level": "Medium",
+        "rationale": "The client has reported a fall and ongoing issues with mobility, requiring assistance with bathing and waiting for an occupational therapy assessment, indicating a need for home support.",
+        "total_notes": 8,
+        "notes_analyzed": 6,
+        "selection_strategy": "Using 91% of notes (7/8)",
+        "date_range": "2020-09-03 to 2020-12-30",
+        "coverage_percentage": 75.0
+      },
+      "Window_10": {
+        "risk_level": "Medium",
+        "rationale": "The client requires assistance with bathing due to mobility issues and has recently undergone a hysterectomy, indicating a need for home support but can remain at home with some assistance.",
+        "total_notes": 7,
+        "notes_analyzed": 5,
+        "selection_strategy": "Using 91% of notes (6/7)",
+        "date_range": "2023-01-30 to 2023-03-01",
+        "coverage_percentage": 71.42857142857143
+      },
+      "Window_11": {
+        "risk_level": "Medium",
+        "rationale": "The client requires regular assistance with bathing and has ongoing needs for equipment and support, indicating a need for home support but not constant care.",
+        "total_notes": 13,
+        "notes_analyzed": 10,
+        "selection_strategy": "Using 86% of notes (11/13)",
+        "date_range": "2023-08-01 to 2023-10-02",
+        "coverage_percentage": 76.92307692307693
+      },
+      "Window_15": {
+        "risk_level": "Medium",
+        "rationale": "The client has commenced a care package (CRT service) and requires regular assistance with daily activities, indicating a need for home support but can remain at home with help.",
+        "total_notes": 13,
+        "notes_analyzed": 11,
+        "selection_strategy": "Using 86% of notes (11/13)",
+        "date_range": "2025-10-21 to 2025-10-30",
+        "coverage_percentage": 84.61538461538461
+      }
+    },
+    "overall_risk": "Medium",
+    "overall_rationale": "Overall Medium Risk: 6 period(s) requiring home support",
+    "risk_distribution": {
+      "High": 0,
+      "Medium": 6,
+      "Low": 1,
+      "Error": 0
+    }
+  }
+]
