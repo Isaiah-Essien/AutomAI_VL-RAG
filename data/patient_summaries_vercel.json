@@ -1,0 +1,152 @@
+[
+  {
+    "patient_id": "170",
+    "date_range": "2017-01-09 to 2025-10-29",
+    "total_notes": 495,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client resides with her husband and has been identified as an emergency carer for her mother living on Beverley Road. She has required assistance with personal care tasks and mobility, often needing support for daily activities.\n\n2. The client has been managing dense health conditions such as asthma, which impact her ability to perform daily tasks independently. A recent assessment under the Care Act determined her eligibility for support due to the significant impact of her illness on her wellbeing.\n\n3. Over time, the client has received support through a 28-hour direct payment to assist with daily routines, including medication management and domestic care. She was admitted to a facility for reablement, with the duration depending on therapy progress and engagement.\n\n4. Concerns were noted regarding the client's need for ongoing support and potential risks associated with her health conditions. A case closure notification was sent, prompting the client to make contact for further assistance.\n\n5. The client has shown resilience and willingness to engage with the support provided, expressing contentment with the care plan and arrangements made for her admission to Meadowgate. Her daughter has been informed, highlighting the importance of family involvement in her care journey.",
+    "rationale": "The client demonstrates resilience in managing her complex health conditions, particularly asthma, which significantly impacts her daily functioning; her eligibility for support under the Care Act and ongoing engagement with a tailored care plan indicate a proactive approach to her wellbeing, although continued monitoring and assistance are essential to mitigate risks associated with her health challenges.",
+    "generated_at": "2026-01-07T12:03:44.533340"
+  },
+  {
+    "patient_id": "3571",
+    "date_range": "2016-02-10 to 2025-11-04",
+    "total_notes": 523,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client has been residing in a care home due to mental health and physical health needs since 2016. Recently, there has been a plan for discharge to Meadowgate Rehab.\n\n2. The client has been managing a stable mood with medication and coping mechanisms for psychosis and Parkinson's disease. He has reported hearing voices but can manage them independently. Mobility issues, such as difficulty getting up from chairs, have been noted.\n\n3. Over the years, the client has been referred to various services for support, including the Middlesbrough psychosis team and TCES for equipment collection. Recent updates indicate a period of reablement at Meadowgate Rehab.\n\n4. Concerns have been raised about the client's physical abilities, such as sitting balance and arm usage, leading to hospital admissions for closer medication monitoring.\n\n5. The client has shown resilience in managing his mental health and has expressed a desire for independent living. Family involvement, like the brother being informed about discharge plans, has been positive. The client's progress is evident through updated care plans and engagement in therapy.",
+    "rationale": "The client demonstrates commendable resilience in managing his mental health and physical challenges, evidenced by stable mood maintenance through medication and coping strategies, yet ongoing concerns regarding mobility and physical abilities necessitate careful monitoring and support during the transition to independent living at Meadowgate Rehab.",
+    "generated_at": "2026-01-07T12:03:50.186472"
+  },
+  {
+    "patient_id": "10907",
+    "date_range": "2018-01-04 to 2025-10-30",
+    "total_notes": 51,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client, residing in a privately owned bungalow, values independence and aims to be self-sufficient in daily activities. She has expressed concerns about mobilizing along the incline on her drive and accessing the main path due to lacking confidence in this area.\n\n2. The client has faced health challenges, including a recent hysterectomy and a mouth infection. She has been managing without mobility aids but has reported difficulties in certain areas, such as accessing her home easily despite having a grab rail in place.\n\n3. Over time, the client has received support through telephone calls and assessments from Occupational Therapists to address her mobility concerns. Recently, she has commenced a Community Response Team (CRT) service, focusing on outcome-driven care to assist her in achieving set goals.\n\n4. Concerns have been raised about the client's ability to shower independently, leading to the need for observation and support with personal care tasks.\n\n5. Despite facing health challenges and mobility issues, the client's son has been actively involved in supporting her, ensuring she receives necessary care and attention. The client's preference for independence and eating meals in her own time highlights her resilience and determination to maintain a sense of autonomy.",
+    "rationale": "The client demonstrates a strong desire for independence and self-sufficiency despite facing mobility challenges and health issues, as evidenced by her proactive engagement with Occupational Therapists and the Community Response Team, though her current difficulties with accessing her home and showering independently indicate a need for tailored support and potential mobility aids to enhance her safety and confidence in daily activities.",
+    "generated_at": "2026-01-07T12:03:56.035853"
+  },
+  {
+    "patient_id": "17845",
+    "date_range": "2016-04-11 to 2025-11-03",
+    "total_notes": 112,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "The client, ID 17845, began their care journey on 2016-04-11, seeking support with bathing transfers due to arthritis. Over time, the client expressed struggles with accessing their over-bath shower and the need for alternative equipment. Despite some health setbacks, such as being too unwell to attend appointments, the client remained engaged and proactive in their care.\n\nIn 2024, a management decision was made for the client to receive recovery facilitation for hospital discharge, leading to admission to Meadowgate Rehab in 2025 for reablement. The client's family members were involved in decision-making and supportive of the care plan. There were discussions around equipment needs, like an airflow mattress, to ensure the client's comfort and safety.\n\nThroughout the care journey, the client's strengths in communication and willingness to engage with services were evident. Their preferences for involving family members and being informed about care decisions were respected. The client's resilience and cooperation were key assets in their care management.",
+    "rationale": "The client demonstrates significant resilience and proactive engagement in their care journey, effectively collaborating with healthcare providers and family members to address evolving needs related to arthritis and mobility, which has been instrumental in navigating health setbacks and facilitating a successful transition to rehabilitation services.",
+    "generated_at": "2026-01-07T12:04:01.888471"
+  },
+  {
+    "patient_id": "26666",
+    "date_range": "2001-04-04 to 2025-10-25",
+    "total_notes": 218,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client has transitioned to Meadowgate rehab for a period of reablement, with a stay of up to  weeks, following a recent hospital admission. The care journey has involved a focus on enhancing independence and well-being.\n\n2. Health conditions and care needs have been addressed through assessments and interventions, with a recent emphasis on therapy progression and engagement during the reablement process.\n\n3. Support has been provided consistently, with care plans, letters, and communication with the client's daughter to ensure updates and coordination of care arrangements. The client has been actively involved in decision-making, such as agreeing to placements and providing consent for assessments.\n\n4. Risks and concerns have been managed through careful planning and communication, with a focus on ensuring a smooth transition between care settings.\n\n5. The client's strengths in engaging with the care process and preferences for involvement in decision-making have been evident throughout the care journey, highlighting a collaborative approach to meeting their needs and goals.",
+    "rationale": "The client demonstrates significant engagement and collaboration in their reablement process at Meadowgate rehab, effectively utilizing their strengths in decision-making and communication to enhance their independence and well-being, while ongoing assessments and tailored interventions address their health conditions and care needs.",
+    "generated_at": "2026-01-07T12:04:07.044712"
+  },
+  {
+    "patient_id": "41570",
+    "date_range": "2008-02-01 to 2025-11-04",
+    "total_notes": 368,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "Throughout the period from February 2008 to November 2025, the client has been navigating various health and care challenges. The client, who has dementia, Alzheimer's disease, and diabetes, requires support for memory loss, blood sugar monitoring, and insulin administration. Additionally, the client experiences pain due to osteoporosis and has mobility difficulties.\n\nThe client has been on a waiting list for an assessment to improve access to their property, facing challenges with temporary ramps. Concerns have been raised about the client's ability to safely smoke at home due to hand injuries. Despite these challenges, the client's son has been involved in coordinating care arrangements and financial matters.\n\nEfforts have been made to expedite referrals, address urgent needs, and extend support services. The client's preferences and strengths, such as family involvement and willingness to address urgent matters, have been evident throughout the care journey. Ongoing coordination and communication with the client and their family are crucial to ensure holistic and person-centered care.",
+    "rationale": "The client presents a complex case requiring a multidisciplinary approach to address their dementia, Alzheimer's disease, diabetes management, osteoporosis-related pain, and mobility challenges, with particular attention needed for safe smoking practices and home accessibility improvements, while leveraging family involvement to enhance care coordination and ensure a person-centered support plan.",
+    "generated_at": "2026-01-07T12:04:12.433613"
+  },
+  {
+    "patient_id": "42928",
+    "date_range": "2008-04-11 to 2025-11-03",
+    "total_notes": 190,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client is currently residing at Meadowgate recovery following a period of reablement. The case has been transferred to Meadowgate for ongoing support.\n\n2. The client's key health concerns include poor mobility, breathlessness requiring oxygen, and wound care. The client expressed uncertainty about managing at home due to these health challenges.\n\n3. Over time, the client has received support from healthcare professionals, including physiotherapy and community nursing. The client's family, particularly the sister, has been kept informed of the client's situation.\n\n4. Recent safeguarding concerns were raised regarding medication errors and neglect, leading to a management decision to re-write the client's care plan and ensure correct medication dosages.\n\n5. The client's strength is evident in their engagement with therapy and settling well at Meadowgate. The client's preference for safety and well-being is highlighted through the prompt response to the safeguarding alert.\n\nOverall, the client's care journey reflects a collaborative effort to address health needs, ensure safety, and provide ongoing support in a residential setting.",
+    "rationale": "The client demonstrates resilience and a proactive approach to their health challenges, as evidenced by their engagement with therapy and adaptability to the Meadowgate environment; however, ongoing concerns regarding mobility, breathlessness, and recent safeguarding issues necessitate a comprehensive and closely monitored care plan to ensure safety and effective management of their complex health needs.",
+    "generated_at": "2026-01-07T12:04:18.458405"
+  },
+  {
+    "patient_id": "2004991",
+    "date_range": "2015-01-19 to 2025-11-04",
+    "total_notes": 70,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client has been the main carer for their wife, who has faced mobility challenges due to obesity and a recent hip fracture. Following a hospitalization, the client's wife is in need of a care package to support her discharge.\n\n2. The client has faced health challenges themselves, including a mini-stroke following an accident. They have been actively involved in assisting with personal care, meals, and domestic chores for their wife.\n\n3. Over time, the client has engaged with social services for assessments and care arrangements. They have agreed to a care plan involving assistance from carers for specific needs.\n\n4. Concerns have been raised about the client's ability to continue providing care due to their own health issues and the complexity of their wife's care needs. A residential placement assessment has been completed for the client's wife.\n\n5. The client has shown resilience and dedication in caring for their wife despite facing personal health challenges. They have actively participated in assessments and discussions regarding care arrangements, demonstrating a commitment to their wife's well-being.",
+    "rationale": "The client demonstrates commendable resilience and dedication in providing care for their wife despite their own health challenges, yet the increasing complexity of their wife's needs and the client's health concerns necessitate a reassessment of their caregiving capacity, highlighting the importance of implementing the agreed-upon care plan and considering alternative support options to ensure both individuals' well-being.",
+    "generated_at": "2026-01-07T12:04:24.000559"
+  },
+  {
+    "patient_id": "2005595",
+    "date_range": "2015-04-14 to 2025-10-21",
+    "total_notes": 238,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client lived independently with support from a daughter-in-law for cleaning and meals. They declined support for meals but accepted help with cleaning. The client received care calls and attended a day center for well-being services.\n\n2. Health concerns included mobility issues, requiring a raised toilet seat and grab rails for assistance. Medication management and declining health were noted as areas of concern.\n\n3. Over time, the client's support needs evolved, with adjustments made to their care plan. They engaged in self-assessment processes to address changing needs and received equipment like grab rails and a raised toilet seat.\n\n4. Risks included concerns about medication management and declining health. The client's son expressed worries about medication but later noted no issues raised by the carer.\n\n5. The client demonstrated strength in their ability to communicate needs and preferences, engaging in self-assessment processes and making decisions about their care. They valued independence and declined support for meals while accepting assistance with cleaning.",
+    "rationale": "The client exhibits a commendable level of self-awareness and autonomy in managing their care, effectively utilizing available resources such as cleaning support and mobility aids, while also demonstrating a need for ongoing monitoring of health and medication management to address their evolving support requirements.",
+    "generated_at": "2026-01-07T12:04:29.698754"
+  },
+  {
+    "patient_id": "2009554",
+    "date_range": "2016-07-05 to 2025-11-04",
+    "total_notes": 97,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client currently resides at home, receiving support from the CRT Support Worker. There have been concerns raised by family regarding capacity, prompting a recent home visit to address these issues.\n\n2. Health conditions mentioned include struggles with outdoor mobility due to fatigue, difficulty using remote controls and phones, and concerns about cooking safety. No ongoing need for a catheter or retention was confirmed during a hospital visit in 2016.\n\n3. Support from the social work team has been consistent, with involvement in discharge planning and ongoing assessments. Family involvement is valued, with the client giving consent to share information with them and other professionals.\n\n4. Concerns have been raised about the client's ability to manage certain tasks independently, such as using technology and kitchen appliances. A financial assessment indicated the need for full-cost residential care due to capital exceeding the threshold.\n\n5. The client demonstrates a preference for using a wheeled zimmer frame for stability and independence. Family involvement is important to the client, highlighting a strong support network. The client's ability to communicate preferences and engage with professionals is noted as a strength in the care journey.",
+    "rationale": "The client exhibits significant challenges in independent living due to mobility limitations, technology use difficulties, and safety concerns in the kitchen, necessitating ongoing support from the CRT Support Worker and social work team; however, their strong family support network and ability to communicate preferences indicate a potential for enhanced care planning and engagement in decision-making processes.",
+    "generated_at": "2026-01-07T12:04:35.938138"
+  },
+  {
+    "patient_id": "2010471",
+    "date_range": "2016-10-04 to 2025-10-25",
+    "total_notes": 288,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "During the period from October 4, 2016, to October 25, 2025, the client has been on a care journey following a knee replacement surgery. Initially, the client faced challenges with washing and showering post-surgery but received support through home visits and assessments. Over time, the client's care involved discussions on medication management and referrals to day centers for additional support. \n\nMost recently, on October 24, 2025, the client was admitted to Meadowgate for recovery, with plans for a stay of up to several weeks based on therapy progress. A welfare call on October 25 confirmed the client's settled status with no concerns, leading to the case being transferred within the locality.\n\nThroughout the documented period, the client's strengths in engaging with the care process and adapting to changes are evident. The client's preferences for medication timings and willingness to engage with services reflect a proactive approach to their care journey.",
+    "rationale": "The client has demonstrated significant resilience and adaptability throughout their post-knee replacement recovery, effectively engaging with care services and managing medication preferences, which has facilitated a smooth transition to Meadowgate for further rehabilitation, indicating a positive trajectory in their overall recovery process.",
+    "generated_at": "2026-01-07T12:04:42.053438"
+  },
+  {
+    "patient_id": "2031745",
+    "date_range": "2022-12-20 to 2025-11-04",
+    "total_notes": 136,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client resides at Meadowgate Recovery following a recent hospital admission. They are set to receive support from the Crisis Resolution Team (CRT) at home as needed.\n\n2. The client's health condition includes episodes of confusion requiring significant support. They have a care plan in place for support at home, with family involvement in their care routine.\n\n3. Support for the client has evolved over time, with a care package requested and arranged through brokerage services. The client's daughter actively participates in coordinating care and ensuring the client's needs are met.\n\n4. Concerns documented include the client's fluctuating condition, necessitating varying levels of support. The need for consistent monitoring and care coordination is highlighted.\n\n5. The client's strengths lie in the strong support network provided by their family, including daughters and a son. The client's willingness to engage with services, such as agreeing to CRT support and actively participating in the care plan, demonstrates their commitment to their well-being.",
+    "rationale": "The client demonstrates a proactive engagement in their care plan, supported by a robust family network, yet requires ongoing, adaptive support due to fluctuating health conditions and episodes of confusion, necessitating consistent monitoring and effective coordination from the Crisis Resolution Team and brokerage services.",
+    "generated_at": "2026-01-07T12:04:48.265889"
+  },
+  {
+    "patient_id": "2034752",
+    "date_range": "2024-01-03 to 2025-11-05",
+    "total_notes": 189,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client is currently residing in a care home following a hospital discharge and subsequent placement in a general residential bed. There have been concerns raised about the care home not meeting expectations based on initial impressions.\n\n2. The client's key health conditions include failing sight, which has led to incidents such as burns from making hot drinks and food. This necessitated a Community Occupational Therapist bathing assessment for safer bathing and sensory interventions to prevent further accidents.\n\n3. Support has been provided through urgent referrals, admission discussions, and welfare calls to ensure the client's well-being. There was a plan for a review meeting to assess the client's ongoing needs and consider an extension of the placement.\n\n4. Concerns have been raised about the care home not meeting the client's expectations and the need to ensure the client's needs are appropriately met in the care setting.\n\n5. The client's preference for independence and the involvement of family members, such as the daughter and brother with LPA, in supporting the client's assessment and care decisions have been noted. The client's strengths include maintaining compliance with medications and being settled in the care home environment.",
+    "rationale": "The client demonstrates a need for enhanced support and safety measures due to declining vision and recent incidents in the care home, highlighting the importance of a thorough review of the care environment and ongoing collaboration with family members to ensure that their preferences for independence and quality care are adequately addressed.",
+    "generated_at": "2026-01-07T12:04:55.337513"
+  },
+  {
+    "patient_id": "2040221",
+    "date_range": "2025-08-29 to 2025-10-24",
+    "total_notes": 36,
+    "notes_analyzed": 12,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "1. The client transitioned from home to Meadowgate for a period of recovery, with an expected stay of up to  weeks based on therapy progress. They were discharged from the hospital to Meadowgate for ongoing care and support.\n\n2. The client's health concerns included confusion following a fall at home, self-neglect, and reluctance to accept help. They required minimal assistance with personal care and had concerns raised by family regarding their ability to manage safely at home.\n\n3. The client received support and monitoring during their stay at Meadowgate, where they were reported to be settled with no concerns. They were registered at a temporary residence and a community nursing referral was planned for wound care and dressing changes.\n\n4. Risks and concerns included self-neglect, confusion, and reluctance to accept support, as highlighted by family members and care providers.\n\n5. The client's strengths included their ability to manage with minimal assistance and their willingness to engage in therapy and care at Meadowgate. Their preferences for settling in well at the facility were noted during the care journey.",
+    "rationale": "The client demonstrates a positive trajectory in recovery at Meadowgate, evidenced by their ability to manage with minimal assistance and engagement in therapy, although ongoing monitoring is essential due to identified risks of self-neglect and confusion, as well as family concerns regarding their safety at home.",
+    "generated_at": "2026-01-07T12:05:00.411918"
+  },
+  {
+    "patient_id": "2040789",
+    "date_range": "2025-10-22 to 2025-11-05",
+    "total_notes": 10,
+    "notes_analyzed": 10,
+    "model_used": "openai/gpt-3.5-turbo (fallback)",
+    "summary": "During the period from October 22nd to November 5th, 2025, Patient ID 2040789's care journey involved discharge planning and rehabilitation support. The client was admitted to the hospital with a general decline, falls, reduced oral intake, and community-acquired pneumonia. Subsequently, the client was diagnosed with lung cancer, leading to a need for ongoing care and treatment. Despite challenges, the client showed resilience and a desire for consistent therapy input to determine engagement and mobility status.\n\nThe client's care involved coordination between healthcare professionals, with efforts made to facilitate discharge to a rehab facility. However, due to the client's complex needs, including assistance requirements and breathlessness, alternative care arrangements were explored, such as a community hospital placement for rehabilitation. The client's daughter was involved in discussions regarding the care plan, highlighting the importance of family support in decision-making.\n\nThroughout the process, the client's strengths in advocating for consistent therapy input and clear communication preferences were evident, emphasizing the client's active involvement in decision-making regarding their care journey.",
+    "rationale": "Patient ID 2040789 demonstrates significant resilience and proactive engagement in their care journey, effectively advocating for consistent therapy input amidst complex medical challenges, including lung cancer and associated rehabilitation needs, while benefiting from coordinated support among healthcare professionals and family involvement in decision-making.",
+    "generated_at": "2026-01-07T12:05:05.850510"
+  }
+]

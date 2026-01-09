@@ -1,4 +1,6 @@
-
+import math
+from typing import List, Dict
+import re
 import pandas as pd
 import numpy as np
 from openai import OpenAI
@@ -9,19 +11,55 @@ import time
 import warnings
 warnings.filterwarnings('ignore')
 
+# Professional metrics libraries
+
+# Try to import professional libraries
+try:
+    from rouge_score import rouge_scorer
+    ROUGE_AVAILABLE = True
+except ImportError:
+    print("Warning: rouge-score not installed. Install with: pip install rouge-score")
+    ROUGE_AVAILABLE = False
+
+try:
+    from nltk.translate.bleu_score import sentence_bleu, SmoothingFunction
+    from nltk.tokenize import word_tokenize
+    import nltk
+
+    # Download NLTK data if not present - FIXED VERSION
+    try:
+        nltk.data.find('tokenizers/punkt')
+        nltk.data.find('tokenizers/punkt_tab')
+    except LookupError:
+        print("Downloading NLTK punkt data...")
+        nltk.download('punkt', quiet=True)
+        nltk.download('punkt_tab', quiet=True)  # Fix for the error
+
+    BLEU_AVAILABLE = True
+except ImportError:
+    print("Warning: nltk not installed. Install with: pip install nltk")
+    BLEU_AVAILABLE = False
+
+try:
+    from bert_score import score as bert_score
+    BERT_SCORE_AVAILABLE = True
+except ImportError:
+    print("Warning: bert-score not installed. Install with: pip install bert-score")
+    BERT_SCORE_AVAILABLE = False
+except Exception as e:
+    print(f"Warning: BERTScore initialization failed: {e}")
+    BERT_SCORE_AVAILABLE = False
+
 print("=" * 70)
-print("GENERATING SUMMARIES USING VERCEL AI GATEWAY")
+print("COMPARATIVE MODEL ANALYSIS FOR MEDICAL SUMMARIES")
 print("=" * 70)
 
 
 def setup_vercel_client():
     """Set up Vercel AI Gateway client"""
-
-    # Get API key from environment or config file
     api_key = os.getenv('AI_GATEWAY_API_KEY')
 
     if not api_key:
-        # Try config file
         try:
             with open('../config/vercel_key.txt', 'r') as f:
                 api_key = f.read().strip()
@@ -35,7 +73,6 @@ def setup_vercel_client():
 
     print(f" API key (first 8 chars): {api_key[:8]}...")
 
-    # Initialize client with Vercel endpoint
     client = OpenAI(
         api_key=api_key,
         base_url='https://ai-gateway.vercel.sh/v1'
@@ -43,26 +80,16 @@ def setup_vercel_client():
 
     # Test connection
     try:
-        # Simple test to verify connection
         test_response = client.chat.completions.create(
-            model='openai/gpt-4o-mini',  # Use a reliable model for test
+            model='openai/gpt-4o',
             messages=[
                 {"role": "user", "content": "Say 'Connection test successful'"}],
             max_tokens=10
         )
-
         print(" Connected to Vercel AI Gateway")
-        print(f"   Test response: {test_response.choices[0].message.content}")
         return client
-
     except Exception as e:
         print(f" Connection failed: {e}")
-        print("\nCommon Vercel AI Gateway models:")
-        print("  - openai/gpt-4o-mini")
-        print("  - openai/gpt-4o")
-        print("  - openai/gpt-3.5-turbo")
-        print("  - openai/gpt-4")
-        print("  - anthropic/claude-3-5-sonnet")
         return None
 
 
@@ -73,56 +100,43 @@ def load_patient_data_smart(df, patient_id, max_notes=15):
     if len(patient_df) == 0:
         return None
 
-    # Sort by date
     patient_df = patient_df.sort_values('CASENOTE_DATE')
-
-    # Select diverse notes
     total = len(patient_df)
-    if total > max_notes:
-        # Get indices for diverse sampling
-        indices = []
 
-        # 40% most recent notes
+    if total > max_notes:
+        indices = []
         recent_count = int(max_notes * 0.4)
         indices.extend(patient_df.tail(recent_count).index.tolist())
 
-        # 40% from middle of timeline
         middle_count = int(max_notes * 0.4)
         middle_start = total // 2 - middle_count // 2
         middle_indices = patient_df.iloc[middle_start:middle_start +
                                          middle_count].index.tolist()
         indices.extend(middle_indices)
 
-        # 20% from beginning
         early_count = max_notes - recent_count - middle_count
         if early_count > 0:
             indices.extend(patient_df.head(early_count).index.tolist())
 
-        # Remove duplicates and get unique indices
         indices = list(set(indices))
         patient_df = patient_df.loc[indices].sort_values('CASENOTE_DATE')
 
-    # Prepare notes
     notes_for_llm = []
     for _, row in patient_df.iterrows():
         note_date = row['CASENOTE_DATE'].strftime('%Y-%m-%d')
         note_type = row.get('CASENOTE_TYPE', 'Note')
         note_content = str(row['CASENOTE_DETAILS'])
 
-        # Clean redactions for natural reading
         note_content = note_content.replace('[REDACTED_NAME]', 'the client')
         note_content = note_content.replace('[REDACTED_SURNAME]', 'the client')
         note_content = note_content.replace('[REDACTED_NUMBERS]', '')
         note_content = note_content.replace('[REDACTED]', '')
         note_content = note_content.replace('[REDACTED_ADDRESS]', 'their home')
 
-        # Truncate very long notes
         if len(note_content) > 500:
             note_content = note_content[:497] + "..."
-
         notes_for_llm.append(f"{note_date} ({note_type}): {note_content}")
 
-    # Context
     start_date = patient_df['CASENOTE_DATE'].min().strftime('%Y-%m-%d')
     end_date = patient_df['CASENOTE_DATE'].max().strftime('%Y-%m-%d')
 
@@ -130,19 +144,22 @@ def load_patient_data_smart(df, patient_id, max_notes=15):
         'patient_id': patient_id,
         'date_range': f"{start_date} to {end_date}",
         'total_notes': len(df[df['LAS_ID'] == patient_id]),
-        'notes_analyzed': len(patient_df),
+        'notes_analysed': len(patient_df),
         'all_notes': '\n'.join(notes_for_llm)
     }
 
 
-def generate_summary_with_vercel(client, patient_context, model='openai/gpt-4o-mini'):
-    """Generate summary using Vercel AI Gateway"""
+def generate_summary_with_model(client, patient_context, model):
+    '''
+    Generate summary using specific model with timing measurement.
+    '''
+    system_prompt = """You are an experienced UK social worker creating client summaries. Use person-centered, strengths-based language (e.g., "living with dementia" instead of "suffering from dementia"), avoiding stigma, and highlight the client's humanity, preferences, and any cultural or identity factors. Base everything ONLY on provided notes - do not assume or invent details."""
 
-    system_prompt = """You are an experienced UK social worker writing concise client summaries. 
-Write in natural, flowing English. Use person-centered language focusing on strengths.
-Base your summary ONLY on the provided notes - do not invent details."""
+    user_prompt = f"""Create a concise, narrative-style summary (150-220 words) of a client's journey, designed for UK social workers to quickly understand the client's situation from provided case notes and assessments. Base the summary solely on available data only do not assume or invent details. The summary should read like a compelling story, focusing on the "golden thread" of the client's life and care needs, avoiding analytical or overly detailed breakdowns. Include the following key elements, if available: age, current placement (e.g., home, care home), care arrangements (e.g., carer visits, 24-hour care), past medical and psychiatric history, family involvement, chronic issues, current risks (e.g., falls, self-neglect), clinical description, specific support needs (e.g., dressing, meals), and relevant legal or medical statuses (e.g., DOLS, DNACPR, allergies). Prioritize a human-centered, empathetic tone that highlights the client's circumstances and care context. Use person-centered, strengths-based language (e.g., "living with dementia" instead of "suffering from dementia"), avoiding stigma, and highlight the client's humanity, preferences, and any cultural or identity factors.
+Follow this outline: a. Introduction: Start with basic demographics (e.g., age, gender if relevant) and current living situation. b. Journey: Summarise key life events, past medical/psychiatric history, family involvement, and chronic issues.  c. Current Context: Describe placement (e.g., home, care home), care arrangements (e.g., carer visits, 24-hour support), risks (e.g., falls, self-neglect), clinical needs, specific support requirements (e.g., assistance with dressing, meals), and legal/medical statuses (e.g., DoLS, DNACPR, allergies, safeguarding concerns). d. Outlook: End with strengths, preferences, and potential next steps if evident.
 
-    user_prompt = f"""Create a 150-200 word professional summary of this client's care journey.
+SAMPLE OUTPUT
+For example: "Ahmed, a resilient 78-year-old widower from a South Asian background, lives independently at home with daily support from his daughter and community carers. His journey includes managing diabetes and a history of depression following migration, but he draws strength from his faith and gardening hobby. Currently, he faces mobility risks from arthritis, requiring twice-daily visits for medication and meal prep, under a DoLS authorisation. He prefers culturally appropriate meals and values family involvement in decisions."
 
 CLIENT INFO:
 - Patient ID: {patient_context['patient_id']}
@@ -152,77 +169,403 @@ CLIENT INFO:
 CASE NOTES:
 {patient_context['all_notes']}
 
-STRUCTURE YOUR SUMMARY AS:
-1. Current living situation and care arrangements
-2. Key health conditions and care needs mentioned
-3. Support received and any changes over time
-4. Risks or concerns documented
-5. Client's strengths and preferences when mentioned
-
-Write in a compassionate, professional tone suitable for social work colleagues.
-Use "the client" when referring to the person (names are redacted)."""
+Now create a similar narrative summary for this client using ONLY the information provided above. Use "the client" when referring to the person (names are redacted)."""
 
     try:
+        start_time = time.perf_counter()
+
         response = client.chat.completions.create(
             model=model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            max_tokens=400,
+            max_tokens=500,
             temperature=0.4,
             top_p=0.9
         )
 
+        end_time = time.perf_counter()
+        response_time_ms = int((end_time - start_time) * 1000)
+
         summary = response.choices[0].message.content.strip()
-        return summary, model
-
+        return summary, None, response_time_ms
     except Exception as e:
-        print(f"     API Error with {model}: {e}")
-
-        # Try fallback model
-        if model != 'openai/gpt-3.5-turbo':
-            print(f"     Trying fallback model: openai/gpt-3.5-turbo")
-            try:
-                response = client.chat.completions.create(
-                    model='openai/gpt-3.5-turbo',
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt}
-                    ],
-                    max_tokens=350,
-                    temperature=0.4
-                )
-                summary = response.choices[0].message.content.strip()
-                return summary, 'openai/gpt-3.5-turbo (fallback)'
-            except Exception as e2:
-                print(f"    Fallback also failed: {e2}")
-
-        return None, None
+        return None, str(e), 0
 
 
-def generate_rationale_with_vercel(client, summary, model='openai/gpt-4o-mini'):
-    """Generate care rationale"""
+def generate_rationale_with_model(client, summary, model):
+    '''
+    Generate care rationale with specific model with timing measurement.
+    '''
+    prompt = f"""Based on this client summary, provide a concise professional assessment (MAXIMUM 3 LINES) that captures the essence of the client's situation. Focus on:
 
-    prompt = f"""Based on this client summary, provide a one-sentence professional assessment.
+1. Key risks or safeguarding concerns
+2. Primary care needs and support requirements
+3. Strengths or positive factors
+4. Critical next steps or considerations
+5. Highlight if the client is alive or deceased, if need be: Only mention this rule 5 if it is relevant to the summary provided and the client is deceased
 
 Summary: {summary}
 
-Assessment (be specific and evidence-based):"""
+Professional Assessment (be specific, evidence-based, and concise):"""
 
     try:
+        start_time = time.perf_counter()
+
         response = client.chat.completions.create(
             model=model,
             messages=[{"role": "user", "content": prompt}],
-            max_tokens=100,
+            max_tokens=120,
             temperature=0.2
         )
 
-        return response.choices[0].message.content.strip()
+        end_time = time.perf_counter()
+        response_time_ms = int((end_time - start_time) * 1000)
 
+        rationale = response.choices[0].message.content.strip()
+        return rationale, None, response_time_ms
     except Exception as e:
-        print(f"    Rationale generation error: {e}")
-        return "Requires ongoing support based on documented needs."
+        return "Requires ongoing support based on documented needs.", str(e), 0
+
+
+def compute_rouge_score_professional(reference_text: str, generated_text: str) -> Dict[str, float]:
+    '''
+    Compute ROUGE scores using the official Google Research rouge-score library.
+    '''
+    if not ROUGE_AVAILABLE:
+        return {'rouge1': 0.0, 'rouge2': 0.0, 'rougeL': 0.0}
+
+    try:
+        scorer = rouge_scorer.RougeScorer(
+            ['rouge1', 'rouge2', 'rougeL'], use_stemmer=True)
+        scores = scorer.score(reference_text, generated_text)
+
+        return {
+            'rouge1': round(scores['rouge1'].fmeasure, 4),
+            'rouge2': round(scores['rouge2'].fmeasure, 4),
+            'rougeL': round(scores['rougeL'].fmeasure, 4)
+        }
+    except Exception as e:
+        print(f"Warning: ROUGE calculation failed: {e}")
+        return {'rouge1': 0.0, 'rouge2': 0.0, 'rougeL': 0.0}
+
+
+def compute_bleu_score_professional(reference_text: str, generated_text: str) -> float:
+    '''
+    Compute BLEU score using NLTK library.
+    '''
+    if not BLEU_AVAILABLE:
+        return 0.0
+
+    try:
+        ref_tokens = word_tokenize(reference_text.lower())
+        gen_tokens = word_tokenize(generated_text.lower())
+
+        references = [ref_tokens]
+        smoothing = SmoothingFunction().method1
+
+        bleu_score = sentence_bleu(
+            references,
+            gen_tokens,
+            weights=(0.25, 0.25, 0.25, 0.25),
+            smoothing_function=smoothing
+        )
+
+        return round(bleu_score, 4)
+    except Exception as e:
+        print(f"Warning: BLEU calculation failed: {e}")
+        return 0.0
+
+
+def compute_bert_score_professional(reference_text: str, generated_text: str) -> Dict[str, float]:
+    '''
+    Compute BERTScore using the official bert-score library.
+    '''
+    if not BERT_SCORE_AVAILABLE:
+        return {'bert_precision': 0.0, 'bert_recall': 0.0, 'bert_f1': 0.0}
+
+    try:
+        P, R, F1 = bert_score(
+            [generated_text],
+            [reference_text],
+            lang='en',
+            model_type='roberta-large',
+            verbose=False
+        )
+
+        return {
+            'bert_precision': round(P.item(), 4),
+            'bert_recall': round(R.item(), 4),
+            'bert_f1': round(F1.item(), 4)
+        }
+    except Exception as e:
+        print(f"Warning: BERTScore calculation failed: {e}")
+        return {'bert_precision': 0.0, 'bert_recall': 0.0, 'bert_f1': 0.0}
+
+
+def compute_medical_keyword_coverage(reference_text: str, generated_text: str) -> float:
+    '''
+    Compute Medical/Social Work Keyword Coverage Score.
+    '''
+    MEDICAL_KEYWORDS = {
+        'dementia', 'alzheimer', 'diabetes', 'hypertension', 'arthritis',
+        'depression', 'anxiety', 'stroke', 'heart failure', 'copd',
+        'parkinson', 'cancer', 'osteoporosis', 'falls', 'mobility',
+        'safeguarding', 'dols', 'dnacpr', 'capacity', 'vulnerable',
+        'carer', 'care home', 'residential', 'domiciliary', 'supported',
+        'independent', 'assistance', 'support plan', 'risk assessment',
+        'medication', 'prescription', 'allergy', 'treatment', 'therapy',
+        'rehabilitation', 'physiotherapy', 'occupational', 'clinical',
+        'mental health act', 'care act', 'social services', 'local authority',
+        'commissioning', 'assessment', 'review', 'multidisciplinary',
+        'personal care', 'meal preparation', 'dressing', 'bathing',
+        'continence', 'nutrition', 'hydration', 'wound care', 'pressure care'
+    }
+
+    def extract_keywords(text: str) -> set:
+        text_lower = text.lower()
+        found_keywords = set()
+
+        for keyword in MEDICAL_KEYWORDS:
+            if ' ' in keyword:
+                if keyword in text_lower:
+                    found_keywords.add(keyword)
+            else:
+                if re.search(r'\b' + re.escape(keyword) + r'\b', text_lower):
+                    found_keywords.add(keyword)
+
+        return found_keywords
+
+    ref_keywords = extract_keywords(reference_text)
+    gen_keywords = extract_keywords(generated_text)
+
+    if not ref_keywords:
+        return 0.0
+
+    matched_keywords = ref_keywords.intersection(gen_keywords)
+    coverage = len(matched_keywords) / len(ref_keywords)
+
+    return round(coverage, 4)
+
+
+def evaluate_summary_quality(generated_summary: str, reference_notes: str) -> dict:
+    '''
+    Evaluate summary quality using professional metrics.
+    '''
+    rouge_scores = compute_rouge_score_professional(
+        reference_notes, generated_summary)
+    bleu_score = compute_bleu_score_professional(
+        reference_notes, generated_summary)
+    bert_scores = compute_bert_score_professional(
+        reference_notes, generated_summary)
+    keyword_coverage = compute_medical_keyword_coverage(
+        reference_notes, generated_summary)
+
+    composite_score = (
+        0.30 * rouge_scores['rougeL'] +
+        0.30 * bert_scores['bert_f1'] +
+        0.20 * bleu_score +
+        0.20 * keyword_coverage
+    )
+
+    return {
+        'ROUGE1_Score': rouge_scores['rouge1'],
+        'ROUGE2_Score': rouge_scores['rouge2'],
+        'ROUGEL_Score': rouge_scores['rougeL'],
+        'BLEU_Score': bleu_score,
+        'BERT_Precision': bert_scores['bert_precision'],
+        'BERT_Recall': bert_scores['bert_recall'],
+        'BERT_F1_Score': bert_scores['bert_f1'],
+        'Medical_Keyword_Coverage': keyword_coverage,
+        'Composite_Score': round(composite_score, 4),
+        'Word_Count': len(generated_summary.split())
+    }
+
+
+def get_top_medical_models():
+    """Return BEST + HIGHEST VERSION models per requested provider"""
+    return [
+        'openai/gpt-5.2-pro',
+        'openai/gpt-4o',
+        'anthropic/claude-opus-4.5',
+        'anthropic/claude-3.7-sonnet',
+        'google/gemini-3-pro-preview',
+        'google/gemini-2.5-pro',
+        'xai/grok-4.1-fast-reasoning',
+        'meta/llama-4-maverick',
+    ]
+
+
+def process_patient_with_selected_models(client, patient_id, patient_context):
+    """Process single patient with selected best models including timing measurements"""
+    models = get_top_medical_models()
+    patient_results = []
+
+    print(f"\n  Processing with {len(models)} selected models...")
+
+    for model in models:
+        print(f"     → {model}")
+
+        summary, summary_error, summary_time_ms = generate_summary_with_model(
+            client, patient_context, model)
+
+        if summary:
+            rationale, rationale_error, rationale_time_ms = generate_rationale_with_model(
+                client, summary, model)
+
+            evaluation = evaluate_summary_quality(
+                summary, patient_context['all_notes'])
+
+            total_time_ms = summary_time_ms + rationale_time_ms
+
+            summary_word_count = len(summary.split())
+            summary_token_est = int(summary_word_count * 1.3)
+            rationale_word_count = len(rationale.split()) if rationale else 0
+            rationale_token_est = int(rationale_word_count * 1.3)
+            total_tokens_est = summary_token_est + rationale_token_est
+
+            summary_tokens_per_sec = int(
+                (summary_token_est / summary_time_ms) * 1000) if summary_time_ms > 0 else 0
+            rationale_tokens_per_sec = int(
+                (rationale_token_est / rationale_time_ms) * 1000) if rationale_time_ms > 0 else 0
+            avg_tokens_per_sec = int(
+                (total_tokens_est / total_time_ms) * 1000) if total_time_ms > 0 else 0
+
+            result = {
+                'LAS_ID': patient_id,
+                'Model': model,
+                'Provider': model.split('/')[0],
+                'Model_Name': model.split('/')[1] if '/' in model else model,
+                'Client_Summary': summary,
+                'Assessment_Summary': rationale,
+                'Summary_Generation_Time_ms': summary_time_ms,
+                'Assessment_Generation_Time_ms': rationale_time_ms,
+                'Total_Processing_Time_ms': total_time_ms,
+                'Summary_Tokens_per_Second': summary_tokens_per_sec,
+                'Assessment_Tokens_per_Second': rationale_tokens_per_sec,
+                'Average_Tokens_per_Second': avg_tokens_per_sec,
+                'Date_Range': patient_context['date_range'],
+                'Total_Notes': patient_context['total_notes'],
+                'Notes_Analysed': patient_context['notes_analysed'],
+                'ROUGE1_Score': evaluation['ROUGE1_Score'],
+                'ROUGE2_Score': evaluation['ROUGE2_Score'],
+                'ROUGEL_Score': evaluation['ROUGEL_Score'],
+                'BLEU_Score': evaluation['BLEU_Score'],
+                'BERT_Precision': evaluation['BERT_Precision'],
+                'BERT_Recall': evaluation['BERT_Recall'],
+                'BERT_F1_Score': evaluation['BERT_F1_Score'],
+                'Medical_Keyword_Coverage': evaluation['Medical_Keyword_Coverage'],
+                'Composite_Score': evaluation['Composite_Score'],
+                'Word_Count': evaluation['Word_Count'],
+                'Summary_Error': summary_error if summary_error else '',
+                'Rationale_Error': rationale_error if rationale_error else '',
+                'Generated_At': datetime.now().isoformat(),
+                'Success': True
+            }
+            patient_results.append(result)
+        else:
+            result = {
+                'LAS_ID': patient_id,
+                'Model': model,
+                'Provider': model.split('/')[0],
+                'Model_Name': model.split('/')[1] if '/' in model else model,
+                'Client_Summary': '',
+                'Assessment_Summary': '',
+                'Summary_Generation_Time_ms': 0,
+                'Assessment_Generation_Time_ms': 0,
+                'Total_Processing_Time_ms': 0,
+                'Summary_Tokens_per_Second': 0,
+                'Assessment_Tokens_per_Second': 0,
+                'Average_Tokens_per_Second': 0,
+                'Date_Range': patient_context['date_range'],
+                'Total_Notes': patient_context['total_notes'],
+                'Notes_Analysed': patient_context['notes_analysed'],
+                'ROUGE1_Score': 0.0,
+                'ROUGE2_Score': 0.0,
+                'ROUGEL_Score': 0.0,
+                'BLEU_Score': 0.0,
+                'BERT_Precision': 0.0,
+                'BERT_Recall': 0.0,
+                'BERT_F1_Score': 0.0,
+                'Medical_Keyword_Coverage': 0.0,
+                'Composite_Score': 0.0,
+                'Word_Count': 0,
+                'Summary_Error': summary_error if summary_error else 'Unknown error',
+                'Rationale_Error': '',
+                'Generated_At': datetime.now().isoformat(),
+                'Success': False
+            }
+            patient_results.append(result)
+
+        time.sleep(0.3)
+
+    return patient_results
+
+
+def convert_to_hierarchical_json(df):
+    """
+    Convert flat DataFrame to hierarchical JSON structure
+    """
+    hierarchical_data = []
+
+    for las_id, group in df.groupby('LAS_ID'):
+        patient_entry = {
+            'LAS_ID': int(las_id),
+            'models': []
+        }
+
+        for _, row in group.iterrows():
+            model_entry = {
+                'Model': row['Model'],
+                'Provider': row['Provider'],
+                'Model_Name': row['Model_Name'],
+                'Client_Summary': row['Client_Summary'],
+                'Assessment_Summary': row['Assessment_Summary'],
+                'Summary_Generation_Time_ms': int(row['Summary_Generation_Time_ms']),
+                'Assessment_Generation_Time_ms': int(row['Assessment_Generation_Time_ms']),
+                'Total_Processing_Time_ms': int(row['Total_Processing_Time_ms']),
+                'Summary_Tokens_per_Second': int(row['Summary_Tokens_per_Second']),
+                'Assessment_Tokens_per_Second': int(row['Assessment_Tokens_per_Second']),
+                'Average_Tokens_per_Second': int(row['Average_Tokens_per_Second']),
+                'ROUGE1_Score': float(row['ROUGE1_Score']),
+                'ROUGE2_Score': float(row['ROUGE2_Score']),
+                'ROUGEL_Score': float(row['ROUGEL_Score']),
+                'BLEU_Score': float(row['BLEU_Score']),
+                'BERT_Precision': float(row['BERT_Precision']),
+                'BERT_Recall': float(row['BERT_Recall']),
+                'BERT_F1_Score': float(row['BERT_F1_Score']),
+                'Medical_Keyword_Coverage': float(row['Medical_Keyword_Coverage']),
+                'Composite_Score': float(row['Composite_Score']),
+                'Word_Count': int(row['Word_Count']),
+                'Date_Range': row['Date_Range'],
+                'Total_Notes': int(row['Total_Notes']),
+                'Notes_Analysed': int(row['Notes_Analysed']),
+                'Summary_Error': row['Summary_Error'],
+                'Rationale_Error': row['Rationale_Error'],
+                'Generated_At': row['Generated_At'],
+                'Success': bool(row['Success'])
+            }
+            patient_entry['models'].append(model_entry)
+
+        hierarchical_data.append(patient_entry)
+
+    return {'data': hierarchical_data}
+
+
+def create_excel_report(df, output_path):
+    '''
+    Create simple Excel report from DataFrame.
+    '''
+    try:
+        # Save to Excel using pandas
+        df.to_excel(output_path, index=False, engine='openpyxl')
+        print(f"    Excel report saved: {output_path}")
+        return output_path
+    except Exception as e:
+        print(f"Warning: Could not create Excel file: {e}")
+        print("Install openpyxl: pip install openpyxl")
+        return None
 
 
 def main():
@@ -233,7 +576,7 @@ def main():
 
     print("\n Step 2: Loading patient data...")
     try:
-        df = pd.read_pickle('../data/model/notes_with_embeddings.pkl')
+        df = pd.read_pickle('../model/notes_with_embeddings.pkl')
         df['CASENOTE_DATE'] = pd.to_datetime(df['CASENOTE_DATE'])
         print(
             f"   Loaded {len(df)} notes for {df['LAS_ID'].nunique()} patients")
@@ -241,126 +584,147 @@ def main():
         print(f"    Error: {e}")
         return
 
-    print("\n Step 3: Generating summaries...")
+    all_patient_ids = df['LAS_ID'].unique()[:15]
+    print(
+        f"\n Step 3: Processing {len(all_patient_ids)} patients with top models...")
 
-    # Model selection - choose what I  want to use
-    print("\n Available models via Vercel:")
-    print("   1. openai/gpt-4o-mini (recommended - fast, cheap, good quality)")
-    print("   2. openai/gpt-4o (better quality)")
-    print("   3. openai/gpt-3.5-turbo (fastest, cheapest)")
-    print("   4. openai/gpt-4 (high quality)")
-    print("   5. anthropic/claude-3-5-sonnet (excellent for narrative)")
+    selected_models = get_top_medical_models()
+    print(f"   Selected models ({len(selected_models)} total):")
+    for model in selected_models:
+        provider, model_name = model.split('/')
+        print(f"     {provider}: {model_name}")
 
-    model_choice = input("\nEnter model number (1-5, default=1): ").strip()
+    all_results = []
+    failed_models_tracker = {}
 
-    model_map = {
-        '1': 'openai/gpt-4o-mini',
-        '2': 'openai/gpt-4o',
-        '3': 'openai/gpt-3.5-turbo',
-        '4': 'openai/gpt-4',
-        '5': 'anthropic/claude-3-5-sonnet'
+    timing_stats = {
+        'summary_times': [],
+        'rationale_times': [],
+        'total_times': []
     }
 
-    selected_model = model_map.get(model_choice, 'openai/gpt-4o-mini')
-    print(f"    Selected model: {selected_model}")
+    for i, patient_id in enumerate(all_patient_ids, 1):
+        print(f"\n   {'='*60}")
+        print(f"   Patient {i}/{len(all_patient_ids)}: ID {patient_id}")
+        print(f"   {'='*60}")
 
-    # Start with 1 patient for testing
-    patient_ids = df['LAS_ID'].unique()[:1]# change the number for any number of patiest you awant
-    results = []
-
-    for i, patient_id in enumerate(patient_ids, 1):
-        print(f"\n   👤 Patient {i}/{len(patient_ids)}: ID {patient_id}")
-        print("   " + "-" * 50)
-
-        # Load data
         context = load_patient_data_smart(df, patient_id, max_notes=12)
         if not context:
-            print("    No data for this patient")
+            print(f"    No data for patient {patient_id}")
             continue
 
         print(
-            f"    Notes selected: {context['notes_analyzed']}/{context['total_notes']}")
+            f"    Notes: {context['notes_analysed']}/{context['total_notes']}")
         print(f"    Period: {context['date_range']}")
 
-        # Generate summary
-        print(f"    Generating summary with {selected_model}...")
-        summary, used_model = generate_summary_with_vercel(
-            client, context, selected_model)
+        patient_results = process_patient_with_selected_models(
+            client, patient_id, context)
+        all_results.extend(patient_results)
 
-        if summary:
-            print(f"    Summary generated ({len(summary)} characters)")
-            print(f"     Model used: {used_model}")
+        for result in patient_results:
+            if not result['Success']:
+                model = result['Model']
+                if model not in failed_models_tracker:
+                    failed_models_tracker[model] = 0
+                failed_models_tracker[model] += 1
+            else:
+                timing_stats['summary_times'].append(
+                    result['Summary_Generation_Time_ms'])
+                timing_stats['rationale_times'].append(
+                    result['Assessment_Generation_Time_ms'])
+                timing_stats['total_times'].append(
+                    result['Total_Processing_Time_ms'])
 
-            # Generate rationale
-            rationale = generate_rationale_with_vercel(
-                client, summary, 'openai/gpt-4o-mini')
+        print(f"     Completed patient {patient_id}")
 
-            # Save result
-            result = {
-                'patient_id': patient_id,
-                'date_range': context['date_range'],
-                'total_notes': context['total_notes'],
-                'notes_analyzed': context['notes_analyzed'],
-                'model_used': used_model,
-                'summary': summary,
-                'rationale': rationale,
-                'generated_at': datetime.now().isoformat()
-            }
-            results.append(result)
+    final_df = pd.DataFrame(all_results)
 
-            # Display
-            print("\n   " + "=" * 60)
-            print("    GENERATED SUMMARY:")
-            print("   " + "=" * 60)
-            print(f"\n{summary}\n")
-            print("   " + "-" * 60)
-            print(f"    Key Assessment: {rationale}")
-            print("   " + "=" * 60)
+    column_order = [
+        'LAS_ID', 'Model', 'Provider', 'Model_Name',
+        'Client_Summary', 'Assessment_Summary',
+        'Summary_Generation_Time_ms', 'Assessment_Generation_Time_ms',
+        'Total_Processing_Time_ms', 'Summary_Tokens_per_Second',
+        'Assessment_Tokens_per_Second', 'Average_Tokens_per_Second',
+        'ROUGE1_Score', 'ROUGE2_Score', 'ROUGEL_Score',
+        'BLEU_Score', 'BERT_Precision', 'BERT_Recall', 'BERT_F1_Score',
+        'Medical_Keyword_Coverage', 'Composite_Score', 'Word_Count',
+        'Date_Range', 'Total_Notes', 'Notes_Analysed',
+        'Summary_Error', 'Rationale_Error', 'Generated_At', 'Success'
+    ]
 
-            # Save progress
-            with open('../data/patient_summaries_vercel.json', 'w') as f:
-                json.dump(results, f, indent=2, default=str)
+    existing_columns = [col for col in column_order if col in final_df.columns]
+    final_df = final_df[existing_columns]
 
-            # Brief pause
-            time.sleep(0.5)
-        else:
-            print("    Failed to generate summary")
+    # Save CSV
+    csv_filename = '../data/summary_outputs/comparative_model_analysis.csv'
+    final_df.to_csv(csv_filename, index=False)
+    print(f"\n    Saved CSV file: {csv_filename}")
+    print(f"   Total rows: {len(final_df)}")
 
-    print("\n" + "=" * 70)
-    print(" RESULTS SUMMARY")
-    print("=" * 70)
+    # Save JSON
+    print("\n Step 4: Generating JSON output...")
+    json_filename = '../data/summary_outputs/comparative_model_analysis.json'
+    hierarchical_json = convert_to_hierarchical_json(final_df)
+    with open(json_filename, 'w', encoding='utf-8') as f:
+        json.dump(hierarchical_json, f, indent=2, ensure_ascii=False)
+    print(f"    Saved JSON file: {json_filename}")
 
-    if results:
-        print(f"\n Successfully generated {len(results)} patient summaries")
-        print(f" Saved to: ../data/patient_summaries_vercel.json")
+    # Save Excel
+    print("\n Step 5: Generating Excel output...")
+    xlsx_filename = '../data/summary_outputs/comparative_model_analysis.xlsx'
+    excel_report = create_excel_report(final_df, xlsx_filename)
+    if excel_report:
+        print(f"    Saved Excel file: {excel_report}")
 
-        # Also save as CSV
-        csv_data = []
-        for r in results:
-            csv_data.append({
-                'LAS_ID': r['patient_id'],
-                'Date_Range': r['date_range'],
-                'Total_Notes': r['total_notes'],
-                'Notes_Analyzed': r['notes_analyzed'],
-                'Model_Used': r['model_used'],
-                'Summary': r['summary'],
-                'Assessment': r['rationale']
-            })
+    print(f"\n{'='*70}")
+    print("RESULTS SUMMARY")
+    print(f"{'='*70}")
 
-        csv_df = pd.DataFrame(csv_data)
-        csv_df.to_csv('../data/summary_outputs/patient_summaries_vercel.csv', index=False)
-        print(f" CSV saved to: ../data/summary_outputs/patient_summaries_vercel.csv")
+    total_attempts = len(final_df)
+    successful = final_df['Success'].sum()
+    success_rate = (successful / total_attempts) * 100
 
-        print(
-            f"\n To process all patients, change '[:1]' to '[:]' on line 160")
+    print(f"\n  Overall Statistics:")
+    print(f"   Total patients: {len(all_patient_ids)}")
+    print(f"   Total attempts: {total_attempts}")
+    print(f"   Successful: {successful}")
+    print(f"   Success rate: {success_rate:.1f}%")
 
-    else:
-        print("\n No summaries were generated")
+    if timing_stats['summary_times']:
+        avg_summary_time = np.mean(timing_stats['summary_times'])
+        avg_rationale_time = np.mean(timing_stats['rationale_times'])
+        avg_total_time = np.mean(timing_stats['total_times'])
 
-    print("\n" + "=" * 70)
-    print(" Tip: For best results, try 'openai/gpt-4o' or 'anthropic/claude-3-5-sonnet'")
-    print("       Both are excellent for narrative summaries.")
-    print("=" * 70)
+        print(f"\n  Average Response Times:")
+        print(f"   Client Summary: {avg_summary_time:.0f} ms")
+        print(f"   Assessment Summary: {avg_rationale_time:.0f} ms")
+        print(f"   Total Processing: {avg_total_time:.0f} ms")
+
+    if successful > 0:
+        print(f"\n  Model Performance (Top 3):")
+        successful_df = final_df[final_df['Success'] == True]
+        model_rankings = successful_df.groupby(['Provider', 'Model']).agg({
+            'Composite_Score': 'mean',
+            'Average_Tokens_per_Second': 'mean'
+        }).round(4).sort_values('Composite_Score', ascending=False)
+
+        top_models = model_rankings.head(3)
+        for idx, ((provider, model), scores) in enumerate(top_models.iterrows(), 1):
+            model_short = model.split('/')[1] if '/' in model else model
+            print(f"   {idx}. {model_short} ({provider})")
+            print(f"      Quality: {scores['Composite_Score']:.4f}")
+            print(
+                f"      Speed: {scores['Average_Tokens_per_Second']:.0f} tokens/sec")
+
+    print(f"\n  Output Files:")
+    print(f"  - CSV: {csv_filename}")
+    print(f"  - JSON: {json_filename}")
+    if excel_report:
+        print(f"  - Excel: {excel_report}")
+
+    print(f"\n{'='*70}")
+    print(" ANALYSIS COMPLETE")
+    print(f"{'='*70}")
 
 
 if __name__ == "__main__":

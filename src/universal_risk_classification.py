@@ -15,7 +15,7 @@ print("=" * 70)
 def load_data():
     """Load the embedded notes data"""
     try:
-        df = pd.read_pickle('../data/model/notes_with_embeddings.pkl')
+        df = pd.read_pickle('../model/notes_with_embeddings.pkl')
         df['CASENOTE_DATE'] = pd.to_datetime(df['CASENOTE_DATE'])
         print(
             f" Loaded {len(df)} notes for {df['LAS_ID'].nunique()} patients")

@@ -72,7 +72,7 @@ def main():
     print("-" * 60)
 
     # Check if embeddings already exist
-    embeddings_path = '../data/model/notes_with_embeddings.pkl'
+    embeddings_path = '../model/notes_with_embeddings.pkl'
     if os.path.exists(embeddings_path):
         print(f"Embeddings already exist at: {embeddings_path}")
         print("Loading existing embeddings...")
@@ -115,7 +115,7 @@ def main():
         print("Embeddings saved successfully")
 
         # Also save a sample for quick testing
-        sample_path = '../data/model/embeddings_sample.pkl'
+        sample_path = '../model/embeddings_sample.pkl'
         df_with_embeddings.head(50).to_pickle(sample_path)
         print(f"Sample saved to: {sample_path}")
 

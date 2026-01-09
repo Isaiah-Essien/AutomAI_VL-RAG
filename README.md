@@ -1,5 +1,7 @@
 # Redcar Patient Analysis Project
 
+- ## Deliverable 1
+
 ## Project Overview
 
 This project implements an AI-powered analysis pipeline for patient casenotes, designed to generate longitudinal summaries and risk assessments over a 10-year period. The system processes redacted patient casenotes, creates semantic embeddings, and uses Large Language Models (LLMs) to generate professional narrative summaries and risk classifications.
@@ -106,7 +108,7 @@ redcar_project/
 
 ### Summary Generation Process
 
-The `vercel_llm_summaries.py` script implements a sophisticated two-tier summarization system:
+The `patient_summaries.py` script implements a sophisticated two-tier summarization system:
 
 #### Data Preparation Phase:
 - Loads patient embeddings and selects 12-15 most informative notes per patient
@@ -172,8 +174,8 @@ The `vercel_llm_summaries.py` script implements a sophisticated two-tier summari
 3. **Temporal Gaps**: Incomplete 10-year coverage for all patients
 
 
-# Redcar Patient Analysis Project  
-## Risk Classification System (Deliverables 2–4)
+
+- # #Risk Classification System (Deliverables 2–4)
 
 ## Overview
 This document details the implementation of a comprehensive risk classification system for longitudinal patient casenote analysis. Building upon the summary generation foundation, this phase focuses on classifying patient risk levels across 6-month intervals and aggregating these assessments into an overall 10-year risk profile with evidence-based rationales.
@@ -262,7 +264,7 @@ Provide classification based SOLELY on evidence in the notes."""
 
 # Clone the repository
 git clone <repository-url>
-cd redcar_project
+cd hc-ai-poc
 
 # Install required packages
 - pip install pandas numpy sentence-transformers openai
