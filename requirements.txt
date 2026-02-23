@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic
+python-dotenv
+pandas
+msoffcrypto-tool
+openai
+python-multipart

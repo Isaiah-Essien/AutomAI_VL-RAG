@@ -1,25 +1,36 @@
-# API Keys and Secrets
-config/
+*.zip
+*.csv
+
+/data
+
+data/outputs/
+data/summarizations/
+data/research_reports/
+
+
+data/initial_files/
+
+
+
+
+screenshots/
+
+
 .env
 .env.local
-.env.development.local
-.env.test.local
-.env.production.local
-*.key
-*.pem
-*.p12
+.env.*.local
+api_keys.txt
+secrets.txt
+credentials.json
 
-# /data/
-# *.pkl
-# *.csv
-# *.json
-__pycache__/
-*.pyc
-# OpenAI/Vercel keys
+
+OPENAI_API_KEY
 openai_key.txt
-vercel_key.txt
 
-# Python
+
+.huggingface/token
+hf_token.txt
+
 __pycache__/
 *.py[cod]
 *$py.class
@@ -37,17 +48,60 @@ parts/
 sdist/
 var/
 wheels/
+pip-wheel-metadata/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
 
-# IDE
+
+venv/
+ENV/
+env/
+.venv
+env.bak/
+venv.bak/
+
+
+pip-log.txt
+pip-delete-this-directory.txt
+
+
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+
+.ipynb_checkpoints
+*.ipynb
+
+
+profile_default/
+ipython_config.py
+
+
+.python-version
+
+
 .vscode/
 .idea/
 *.swp
 *.swo
+*~
+.DS_Store
+.sublime-project
+.sublime-workspace
 
-# OS
+
 .DS_Store
 .DS_Store?
 ._*
@@ -55,7 +109,27 @@ wheels/
 .Trashes
 ehthumbs.db
 Thumbs.db
+.AppleDouble
+.LSOverride
+*.lnk
 
-# Logs
-logs/
+
 *.log
+logs/
+*.log*
+
+*.tmp
+*.bak
+*.swp
+*.swo
+temp/
+tmp/
+.temp/
+
+
+
+.idea
+*.sublime-project
+*.sublime-workspace
+.vscode/
+*.DS_Store
