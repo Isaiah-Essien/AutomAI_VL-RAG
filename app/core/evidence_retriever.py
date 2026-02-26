@@ -94,7 +94,7 @@ class EvidenceRetriever:
             return Sex.unknown
         return None
 
-    # DNI Retrieval[DNI means Do not Ignore, referring to key events that should not be overlooked]
+    # DNI Retrieval
 
     def _retrieve_dni_evidence(self, rows: Sequence[CaseNoteRow]) -> List[EvidenceItem]:
         results: List[EvidenceItem] = []

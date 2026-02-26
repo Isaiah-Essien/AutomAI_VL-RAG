@@ -6,7 +6,7 @@ import io
 decrypted_buffer = io.BytesIO()
 with open('Casenotes 100 Clients_REDACTED.xlsx', 'rb') as f:
     office_file = msoffcrypto.OfficeFile(f)
-    office_file.load_key(password='R3dCar!')
+    office_file.load_key(password='your Password')
     office_file.decrypt(decrypted_buffer)
 
 # 2. Read the decrypted data into Pandas
