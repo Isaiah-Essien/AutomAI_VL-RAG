@@ -1,0 +1,13 @@
+flowchart LR
+  subgraph Eval["python -m evaluation"]
+    CFG[Experiment config / variants]
+    SER[SummaryService per variant]
+    JUDGE[StandardQualityScorer LLM judge]
+    CSV[EvaluationResultStore CSV]
+    PLT[plot_evaluation_results PNGs]
+  end
+
+  CFG --> SER
+  SER --> JUDGE
+  JUDGE --> CSV
+  CSV --> PLT

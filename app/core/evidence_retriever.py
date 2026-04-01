@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
+from app.core.guide_term_knowledge import build_guide_term_evidence
 from app.core.models import (
     CaseNoteRow,
     Citation,
@@ -32,6 +33,7 @@ class EvidenceRetriever:
     max_rows_per_dni_event: int
     snippet_char_limit: int
     recent_context_rows: int
+    guide_terms_by_table: Dict[str, List[str]] = field(default_factory=dict)
 
     def build_patient_evidence(self, patient_rows: Sequence[CaseNoteRow]) -> PatientEvidence:
         if not patient_rows:
@@ -47,7 +49,16 @@ class EvidenceRetriever:
         key_evidence: List[EvidenceItem] = []
         current_context: List[EvidenceItem] = []
 
-        key_evidence.extend(self._retrieve_dni_evidence(rows))
+        structured_flag_evidence, skip_dni_events = self._retrieve_structured_flag_evidence(rows)
+        key_evidence.extend(structured_flag_evidence)
+        key_evidence.extend(self._retrieve_dni_evidence(rows, skip_events_normalized=skip_dni_events))
+        key_evidence.extend(
+            build_guide_term_evidence(
+                rows=rows,
+                guide_terms_by_table=self.guide_terms_by_table,
+                snippet_char_limit=self.snippet_char_limit,
+            )
+        )
         key_evidence.extend(self._retrieve_safeguarding_evidence(rows))
         current_context.extend(self._retrieve_recent_context(rows))
 
@@ -96,15 +107,23 @@ class EvidenceRetriever:
 
     # DNI Retrieval
 
-    def _retrieve_dni_evidence(self, rows: Sequence[CaseNoteRow]) -> List[EvidenceItem]:
+    def _retrieve_dni_evidence(
+        self,
+        rows: Sequence[CaseNoteRow],
+        *,
+        skip_events_normalized: Optional[Set[str]] = None,
+    ) -> List[EvidenceItem]:
         results: List[EvidenceItem] = []
         events = self.dni_catalog.as_list()
+        skip_norm = skip_events_normalized or set()
 
         row_text: List[Tuple[CaseNoteRow, str]] = [
             (r, self._normalize_text(f"{r.casenote_type} {r.casenote_details}")) for r in rows
         ]
 
         for event in events:
+            if self._normalize_text(event) in skip_norm:
+                continue
             matched_rows = self._match_event_to_rows(event, row_text)
             if not matched_rows:
                 continue
@@ -124,6 +143,57 @@ class EvidenceRetriever:
             )
 
         return results
+
+    def _retrieve_structured_flag_evidence(
+        self,
+        rows: Sequence[CaseNoteRow],
+    ) -> Tuple[List[EvidenceItem], Set[str]]:
+        """Promote source boolean flags into explicit evidence and DNI de-dup hints."""
+        out: List[EvidenceItem] = []
+        skip_dni_events: Set[str] = set()
+
+        deceased_rows = [r for r in rows if r.deceased_flag is True]
+        if deceased_rows:
+            picked = self._pick_earliest_and_latest(deceased_rows, max_items=2)
+            out.append(
+                EvidenceItem(
+                    category=EvidenceCategory.dni_event,
+                    dni_event_type="Death",
+                    text_snippet="Source deceased flag is set (deceased_flag=1). Treat as high-priority status.",
+                    citations=[self._to_citation(r) for r in picked],
+                    tags=["deceased_flag"],
+                )
+            )
+            skip_dni_events.add("death")
+
+        disabled_rows = [r for r in rows if r.considered_disabled is True]
+        if disabled_rows:
+            picked = self._pick_earliest_and_latest(disabled_rows, max_items=2)
+            out.append(
+                EvidenceItem(
+                    category=EvidenceCategory.dni_event,
+                    dni_event_type="Disability",
+                    text_snippet="Source disability flag is set (considered_disabled=1).",
+                    citations=[self._to_citation(r) for r in picked],
+                    tags=["considered_disabled"],
+                )
+            )
+            skip_dni_events.add("disability")
+
+        lives_alone_rows = [r for r in rows if r.lives_alone_flag is True]
+        if lives_alone_rows:
+            picked = self._pick_earliest_and_latest(lives_alone_rows, max_items=2)
+            out.append(
+                EvidenceItem(
+                    category=EvidenceCategory.risk,
+                    dni_event_type=None,
+                    text_snippet="Source lives-alone flag is set (lives_alone_flag=1).",
+                    citations=[self._to_citation(r) for r in picked],
+                    tags=["lives_alone_flag"],
+                )
+            )
+
+        return out, skip_dni_events
 
     def _match_event_to_rows(
         self,

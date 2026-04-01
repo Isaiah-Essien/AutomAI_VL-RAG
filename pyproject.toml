@@ -1,0 +1,3 @@
+[tool.ruff.lint.per-file-ignores]
+# Scripts prepend repo root to sys.path before importing ``app``.
+"scripts/import_*.py" = ["E402"]

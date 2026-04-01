@@ -86,6 +86,9 @@ class IngestionService:
         - CASENOTE DETAILS
         Plus optional:
         - LSOA CODE, GENDER, ETHNICITY, RELIGION, HOUSING PROVIDER, CREATED BY TEAM
+        - DECEASED FLAG / IS DECEASED / DECEASED
+        - CONSIDERED DISABLED / DISABLED FLAG
+        - LIVES ALONE FLAG / LIVES ALONE
         """
         path = Path(csv_path)
         if not path.exists():
@@ -129,6 +132,13 @@ class IngestionService:
             "ETHNICITY": "ethnicity",
             "RELIGION": "religion",
             "HOUSING PROVIDER": "housing_provider",
+            "DECEASED FLAG": "deceased_flag",
+            "IS DECEASED": "deceased_flag",
+            "DECEASED": "deceased_flag",
+            "CONSIDERED DISABLED": "considered_disabled",
+            "DISABLED FLAG": "considered_disabled",
+            "LIVES ALONE FLAG": "lives_alone_flag",
+            "LIVES ALONE": "lives_alone_flag",
             "CASENOTE TYPE": "casenote_type",
             "CASENOTE DATE": "casenote_date",
             "CASENOTE DETAILS": "casenote_details",
@@ -175,6 +185,9 @@ class IngestionService:
                     casenote_type=str(getattr(r, "casenote_type")),
                     casenote_details=str(getattr(r, "casenote_details")),
                     created_by_team=self._none_if_nan(getattr(r, "created_by_team", None)),
+                    deceased_flag=self._to_optional_bool(getattr(r, "deceased_flag", None)),
+                    considered_disabled=self._to_optional_bool(getattr(r, "considered_disabled", None)),
+                    lives_alone_flag=self._to_optional_bool(getattr(r, "lives_alone_flag", None)),
                     gender=self._none_if_nan(getattr(r, "gender", None)),
                     ethnicity=self._none_if_nan(getattr(r, "ethnicity", None)),
                     religion=self._none_if_nan(getattr(r, "religion", None)),
@@ -196,3 +209,26 @@ class IngestionService:
             pass
         s = str(value).strip()
         return s if s else None
+
+    @staticmethod
+    def _to_optional_bool(value: object) -> Optional[bool]:
+        """Normalize source deceased flag values (1/0, true/false, yes/no) into Optional[bool]."""
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            return None if value not in (0, 1) else bool(value)
+        if isinstance(value, float):
+            if value != value:  # NaN
+                return None
+            as_int = int(value)
+            return None if as_int not in (0, 1) else bool(as_int)
+        s = str(value).strip().lower()
+        if not s:
+            return None
+        if s in {"1", "true", "yes", "y"}:
+            return True
+        if s in {"0", "false", "no", "n"}:
+            return False
+        return None

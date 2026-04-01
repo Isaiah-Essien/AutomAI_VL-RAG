@@ -7,19 +7,13 @@ from typing import Optional
 
 from dotenv import load_dotenv
 
+from app.utils.windowing_defaults import WindowingDefaultValues, WindowingEnvKeys
+
 
 @dataclass(frozen=True)
 class LlmSettings:
     """
     LLM runtime configuration (traceable via env).
-
-    Attributes:
-        primary_model: Primary model name routed by Vercel AI Gateway.
-        fallback_model: Fallback model name used on failure/timeout.
-        temperature: Generation temperature.
-        max_output_tokens: Max tokens for output.
-        primary_timeout_seconds: HTTP timeout for primary model request.
-        fallback_timeout_seconds: HTTP timeout for fallback model request.
     """
     primary_model: str
     fallback_model: str
@@ -33,11 +27,6 @@ class LlmSettings:
 class RetrieverSettings:
     """
     Retrieval settings for evidence construction (traceable via env).
-
-    Attributes:
-        max_rows_per_dni_event: Max citations per DNI event evidence item.
-        snippet_char_limit: Max character length for evidence snippets.
-        recent_context_rows: Number of most recent rows used for current context evidence.
     """
     max_rows_per_dni_event: int
     snippet_char_limit: int
@@ -45,31 +34,81 @@ class RetrieverSettings:
 
 
 @dataclass(frozen=True)
+class WindowingSettings:
+    """
+    Windowing/chunking settings for LLM context (traceable via env).
+
+    Production loads **always** use chunking + raw case-note inclusion; ``WINDOWING_ENABLED``
+    and ``WINDOWING_INCLUDE_RAW_CASE_NOTES`` env toggles are **ignored** (always treated as
+    on) so summaries do not silently fall back to a single short prompt that drops timeline
+    coverage. Evaluation code may still construct ``WindowingSettings(enabled=False)`` for A/B
+    experiments only.
+
+    Chunk overlap is ``overlap_chars`` (``OVERLAP_CHARS``). ``hard_max_event_chars``
+    caps one serialized raw line; optional ``max_detail_chars_per_event`` truncates
+    ``casenote_details`` before JSON (unset = full text within the hard cap).
+    """
+    enabled: bool
+    max_chars_per_chunk: int
+    overlap_chars: int
+    max_llm_chunks: int
+    include_raw_case_notes: bool
+    hard_max_event_chars: int
+    max_detail_chars_per_event: Optional[int]
+
+
+@dataclass(frozen=True)
+class TursoSettings:
+    """
+    Turso/libSQL connection settings.
+
+    - If ``local_db_path`` is empty (recommended default), connect directly to
+      Turso cloud: ``libsql.connect(database_url, auth_token=...)``.
+
+    - If ``local_db_path`` is set, use embedded replica mode (local file +
+      background sync): ``libsql.connect(local_db_path, sync_url=database_url, ...)``.
+    """
+    database_url: str
+    auth_token: str
+    local_db_path: str
+
+
+@dataclass(frozen=True)
 class Settings:
     """
     Application configuration loaded from environment variables.
-
-    Attributes:
-        redcar_xlsx_password: Password used to decrypt encrypted XLSX.
-        ai_gateway_key: Vercel AI Gateway API key.
-        ai_gateway_base_url: Optional base URL for routing.
-        dni_csv_path: Filesystem path to DNI CSV file.
-        llm: LLM settings.
-        retriever: Retriever settings.
     """
     redcar_xlsx_password: str
     ai_gateway_key: str
     ai_gateway_base_url: Optional[str]
     dni_csv_path: str
+    admin_api_key: str
+
     llm: LlmSettings
     retriever: RetrieverSettings
+    windowing: WindowingSettings
+
+    # Turso
+    turso: TursoSettings
+
+    # Dataset pointer name to use when caller only provides las_id
+    default_dataset_id: str
+
+    # POST /summary/batch: optional server cap (None = no cap; use X-Max-Patients only if set)
+    summary_batch_max_patients: Optional[int]
+
+    # Upsert generated narrative + demographics into Turso ``clients`` (las_id PK)
+    persist_client_summary_to_clients: bool
+
+    # Prepare-phase: calendar gap (days) between notes at or above this is called out in prompts
+    summary_profile_long_gap_days: int
 
 
 def load_environment(dotenv_path: Optional[Path] = None) -> None:
     """
     Load environment variables from a .env file.
 
-    Call exactly once at application startup (in main.py).
+    Called once at application startup (in main.py).
     """
     load_dotenv(dotenv_path=dotenv_path)
 
@@ -81,20 +120,56 @@ def _require(name: str) -> str:
     return v.strip()
 
 
-def get_settings() -> Settings:
-    """
-    Load and validate application settings.
+def _optional(name: str) -> Optional[str]:
+    v = os.getenv(name)
+    if not v:
+        return None
+    v = v.strip()
+    return v or None
 
-    Raises:
-        RuntimeError: If required environment variables are missing or invalid.
+
+def _optional_int(name: str, default: int) -> int:
+    v = os.getenv(name)
+    if not v or not v.strip():
+        return default
+    try:
+        return int(v.strip())
+    except ValueError:
+        return default
+
+
+def _optional_positive_int_or_none(name: str) -> Optional[int]:
     """
+    Positive int from env, or None if unset / non-positive / invalid.
+
+    None means "no limit" for optional caps (e.g. batch summary size).
+    """
+    v = os.getenv(name)
+    if not v or not v.strip():
+        return None
+    try:
+        n = int(v.strip())
+        return None if n <= 0 else n
+    except ValueError:
+        return None
+
+
+def _optional_bool(name: str, default: bool) -> bool:
+    v = os.getenv(name)
+    if not v or not v.strip():
+        return default
+    return v.strip().lower() in ("1", "true", "yes", "on")
+
+
+def get_settings() -> Settings:
+    # Core
     redcar_xlsx_password = _require("REDCAR_XLSX_PASSWORD")
     ai_gateway_key = _require("AI_GATEWAY_KEY")
+    ai_gateway_base_url = _optional("AI_GATEWAY_BASE_URL")
     dni_csv_path = _require("DNI_CSV_PATH")
+    admin_api_key = _require("ADMIN_API_KEY")
 
-    ai_gateway_base_url = os.getenv("AI_GATEWAY_BASE_URL")
-    ai_gateway_base_url = ai_gateway_base_url.strip() if ai_gateway_base_url else None
-
+    # LLM
     llm = LlmSettings(
         primary_model=_require("LLM_PRIMARY_MODEL"),
         fallback_model=_require("LLM_FALLBACK_MODEL"),
@@ -104,17 +179,67 @@ def get_settings() -> Settings:
         fallback_timeout_seconds=float(_require("LLM_FALLBACK_TIMEOUT_SECONDS")),
     )
 
+    # Retriever
     retriever = RetrieverSettings(
         max_rows_per_dni_event=int(_require("RETRIEVER_MAX_ROWS_PER_DNI_EVENT")),
         snippet_char_limit=int(_require("RETRIEVER_SNIPPET_CHAR_LIMIT")),
         recent_context_rows=int(_require("RETRIEVER_RECENT_CONTEXT_ROWS")),
     )
 
+    # Windowing: always on in production (WINDOWING_* disable flags are ignored; see WindowingSettings)
+    windowing = WindowingSettings(
+        enabled=True,
+        max_chars_per_chunk=_optional_int(
+            WindowingEnvKeys.MAX_CHARS_PER_CHUNK,
+            WindowingDefaultValues.MAX_CHARS_PER_CHUNK,
+        ),
+        overlap_chars=_optional_int(
+            WindowingEnvKeys.OVERLAP_CHARS,
+            WindowingDefaultValues.OVERLAP_CHARS,
+        ),
+        max_llm_chunks=_optional_int(
+            WindowingEnvKeys.MAX_LLM_CHUNKS,
+            WindowingDefaultValues.MAX_LLM_CHUNKS,
+        ),
+        include_raw_case_notes=True,
+        hard_max_event_chars=_optional_int(
+            WindowingEnvKeys.HARD_MAX_EVENT_CHARS,
+            WindowingDefaultValues.HARD_MAX_EVENT_CHARS,
+        ),
+        max_detail_chars_per_event=_optional_positive_int_or_none(
+            WindowingEnvKeys.MAX_DETAIL_CHARS_PER_EVENT,
+        ),
+    )
+
+    # Turso
+    turso = TursoSettings(
+        database_url=_require("TURSO_DATABASE_URL"),
+        auth_token=_require("TURSO_AUTH_TOKEN"),
+        local_db_path=(os.getenv("TURSO_LOCAL_DB_PATH") or "").strip(),
+    )
+
+    default_dataset_id = (os.getenv("DEFAULT_DATASET_ID") or "latest").strip() or "latest"
+
+    summary_batch_max_patients = _optional_positive_int_or_none("SUMMARY_BATCH_MAX_PATIENTS")
+
+    persist_client_summary_to_clients = _optional_bool("PERSIST_CLIENT_SUMMARY_TO_CLIENTS", True)
+
+    summary_profile_long_gap_days = _optional_int("SUMMARY_PROFILE_LONG_GAP_DAYS", 180)
+    if summary_profile_long_gap_days < 1:
+        summary_profile_long_gap_days = 180
+
     return Settings(
         redcar_xlsx_password=redcar_xlsx_password,
         ai_gateway_key=ai_gateway_key,
         ai_gateway_base_url=ai_gateway_base_url,
         dni_csv_path=dni_csv_path,
+        admin_api_key=admin_api_key,
         llm=llm,
         retriever=retriever,
+        windowing=windowing,
+        turso=turso,
+        default_dataset_id=default_dataset_id,
+        summary_batch_max_patients=summary_batch_max_patients,
+        persist_client_summary_to_clients=persist_client_summary_to_clients,
+        summary_profile_long_gap_days=summary_profile_long_gap_days,
     )

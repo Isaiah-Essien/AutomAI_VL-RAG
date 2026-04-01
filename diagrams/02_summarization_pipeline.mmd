@@ -1,0 +1,41 @@
+flowchart TD
+  subgraph DB["Database path"]
+    PTR[Resolve dataset pointer DEFAULT_DATASET_ID]
+    FETCH[TursoRepository.fetch_patient_rows]
+    PTR --> FETCH
+  end
+
+  subgraph UP["Upload path"]
+    UPL[CaseNoteUploadLoader → CaseNoteRow list]
+  end
+
+  FETCH --> ROWS[All CaseNoteRow for one LAS]
+  UPL --> ROWS
+
+  ROWS --> EV[Salience + priority signals from notes (rules + catalogues)]
+  EV --> PE[Structured context for prompt: demographics + key lines + current context]
+  EV -.->|rules + DNI catalog| TAX[(Taxonomy / DNI loaded at startup)]
+
+  ROWS --> SDP[build_summary_data_profile]
+  SDP --> DP[SummaryDataProfile: density band + gaps + word min/max]
+
+  PE --> WIN[SummaryPromptWindowingBuilder: structured chunks + raw note JSON chunks]
+  ROWS --> WIN
+
+  PE --> RP[RedcarPromptV1.build]
+  WIN --> RP
+  DP --> RP
+  RP --> PROMPT[Full prompt: DATA COVERAGE + selected signals + instructions]
+
+  PROMPT --> LLM[LlmService.generate_text]
+  LLM --> WC{Word count in profile band?}
+  WC -->|no| RETRY[Retry: rewrite to min–max words]
+  RETRY --> LLM
+  WC -->|yes| NEG[Align sentences to source rows (audit trail)]
+  NEG --> STRIP[strip_inline_citations]
+  STRIP --> PAY[SummaryPayload: clean narrative + cited version + model]
+  PAY --> TIM[build_summary_timings]
+  TIM --> OUT[GenerateSummaryResponse]
+
+  OUT --> PERS[persist_client_summary_if_enabled]
+  PERS -.->|optional| CL[(Turso clients table)]

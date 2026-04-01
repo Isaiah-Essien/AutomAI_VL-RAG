@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import os
-import tempfile
 import time
-from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from fastapi import HTTPException, status
 
@@ -17,23 +14,36 @@ from app.core.models import (
     PatientEvidence,
     SummaryPayload,
 )
+from app.core.living_status_resolver import ClientLivingStatusResolver
 from app.core.narrative_evidence import build_grouped_narrative_evidence, strip_inline_citations
+from app.core.summary_data_profile import build_summary_data_profile
+from app.core.summary_profile_defaults import SummaryProfileThresholds
 from app.prompts.redcar_prompt_v1 import RedcarPromptV1
+from app.services.case_note_upload_loader import CaseNoteUploadLoader
+from app.services.client_summary_persistence import persist_client_summary_if_enabled
 from app.services.ingestion_service import IngestionService
+from app.services.summary_prompt_windowing import SummaryPromptWindowingBuilder
 from app.services.llm_service import LlmService
+from app.services.summary_run_helpers import (
+    build_pipeline_metrics,
+    build_summary_timings,
+    run_artifacts_to_response,
+)
+from app.services.summary_run_types import SummaryRunArtifacts
+from app.services.turso_repository import TursoRepository
+from app.utils.config import Settings
 
 
 class SummaryService:
     """
-    Application service for generating a long-term summary and sentence-aligned evidence.
+    Generates a long-term narrative summary and sentence-aligned evidence.
 
-    Responsibilities:
-    - Ingest uploaded file into rows
-    - Retrieve deterministic evidence for the patient
-    - Call the LLM (primary+fallback handled by LlmService)
-    - Enforce narrative length policy (one retry)
-    - Build sentence-aligned evidence snippets from narrative sentences and cited rows
-    - Return a clean API response payload
+    Modes:
+    - generate_from_upload: summarize from uploaded file bytes
+    - generate_from_db: summarize from DB using dataset_pointer[DEFAULT_DATASET_ID]
+    - generate_many_from_db: summarize up to N LAS IDs in one request
+
+    Successful generations optionally upsert into Turso ``clients`` (see ``PERSIST_CLIENT_SUMMARY_TO_CLIENTS``).
     """
 
     def __init__(
@@ -42,10 +52,14 @@ class SummaryService:
         ingestion: IngestionService,
         retriever: EvidenceRetriever,
         llm: LlmService,
+        turso_repo: TursoRepository,
+        settings: Settings,
     ) -> None:
         self._ingestion = ingestion
         self._retriever = retriever
         self._llm = llm
+        self._repo = turso_repo
+        self._settings = settings
 
     @staticmethod
     def _word_count(text: str) -> int:
@@ -57,11 +71,6 @@ class SummaryService:
 
     @staticmethod
     def _build_dni_row_map(patient_evidence: PatientEvidence) -> Dict[int, str]:
-        """
-        Map row_id -> DNI event type for rows matched as DNI evidence.
-
-        If a row_id appears in multiple DNI matches, the first match wins.
-        """
         row_to_dni: Dict[int, str] = {}
         for item in patient_evidence.key_evidence:
             if item.category != EvidenceCategory.dni_event:
@@ -73,63 +82,38 @@ class SummaryService:
                     row_to_dni[c.row_id] = item.dni_event_type
         return row_to_dni
 
-    def generate_from_upload(
-        self,
-        *,
-        las_id: int,
-        filename: str,
-        file_bytes: bytes,
-    ) -> GenerateSummaryResponse:
-        """Generate summary + sentence-aligned evidence for `las_id` from uploaded file bytes."""
-        if not filename:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Filename is missing.")
+    def _generate_from_patient_rows(self, *, las_id: int, patient_rows: List[CaseNoteRow]) -> SummaryRunArtifacts:
+        total_start = time.perf_counter()
+        context_start = time.perf_counter()
 
-        suffix = Path(filename).suffix.lower()
-        if suffix not in {".xlsx", ".csv"}:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Only .xlsx or .csv files are supported.",
-            )
-
-        if not file_bytes:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
-
-        tmp_path = None
-        try:
-            fd, tmp_path = tempfile.mkstemp(suffix=suffix)
-            os.close(fd)
-
-            with open(tmp_path, "wb") as f:
-                f.write(file_bytes)
-
-            rows = self._ingestion.load_case_notes_from_file(tmp_path)
-
-        except HTTPException:
-            raise
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Failed to ingest case notes file: {type(e).__name__}: {str(e)}",
-            ) from e
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
-
-        grouped = self._ingestion.group_by_patient(rows)
-        patient_rows = grouped.get(las_id)
         if not patient_rows:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"No case notes found for LAS ID: {las_id}",
             )
 
-        row_index = self._build_row_index(rows)
-
+        row_index = self._build_row_index(patient_rows)
         patient_evidence = self._retriever.build_patient_evidence(patient_rows)
-        prompt = RedcarPromptV1.build(patient_evidence)
+        profile_thresholds = SummaryProfileThresholds(
+            long_gap_days=self._settings.summary_profile_long_gap_days,
+        )
+        data_profile = build_summary_data_profile(patient_rows, thresholds=profile_thresholds)
+
+        prompt_chunks = SummaryPromptWindowingBuilder.build(
+            patient_rows=patient_rows,
+            patient_evidence=patient_evidence,
+            windowing=self._settings.windowing,
+        )
+        chunks_used = prompt_chunks.chunks_used
+
+        prompt = RedcarPromptV1.build(
+            patient_evidence,
+            chunk_texts=prompt_chunks.evidence_chunk_texts,
+            raw_case_note_chunk_texts=prompt_chunks.raw_case_note_chunk_texts,
+            data_profile=data_profile,
+        )
+
+        context_elapsed = time.perf_counter() - context_start
 
         llm_seconds_total = 0.0
 
@@ -138,35 +122,120 @@ class SummaryService:
         llm_seconds_total += (time.perf_counter() - t0)
 
         wc = self._word_count(narrative_with_citations)
-        if wc < 150 or wc > 220:
+        min_w, max_w = data_profile.min_words, data_profile.max_words
+        if wc < min_w or wc > max_w:
             retry_prompt = (
                 prompt
                 + f"\n\nIMPORTANT: Your previous answer was {wc} words. "
-                  "Rewrite the narrative to be between 150 and 220 words while keeping the same facts and citations."
+                f"Rewrite the narrative to be between {min_w} and {max_w} words while keeping the same facts and citations."
             )
             t1 = time.perf_counter()
             narrative_with_citations, model_used = self._llm.generate_text(prompt=retry_prompt)
             llm_seconds_total += (time.perf_counter() - t1)
 
         dni_row_map = self._build_dni_row_map(patient_evidence)
-
-        evidence: List[NarrativeEvidenceGroup] = build_grouped_narrative_evidence(
+        narrative_groups: List[NarrativeEvidenceGroup] = build_grouped_narrative_evidence(
             narrative_with_citations=narrative_with_citations,
             row_index=row_index,
             dni_row_map=dni_row_map,
         )
 
-        narrative_clean = strip_inline_citations(narrative_with_citations)
-
-        # Round for stable API output (frontend-friendly), without losing meaning.
-        llm_seconds_total = round(llm_seconds_total, 3)
-
-        return GenerateSummaryResponse(
-            demographics=patient_evidence.demographics,
-            llm_response_time_s=llm_seconds_total,
-            summary=SummaryPayload(
-                narrative=narrative_clean,
-                model_used=model_used,
-            ),
-            evidence=evidence,
+        clean_narrative = strip_inline_citations(narrative_with_citations)
+        summary = SummaryPayload(
+            narrative=clean_narrative,
+            model_used=model_used,
+            narrative_cited=narrative_with_citations,
         )
+
+        total_elapsed = time.perf_counter() - total_start
+        timings = build_summary_timings(
+            context_elapsed=context_elapsed,
+            llm_elapsed=llm_seconds_total,
+            total_elapsed=total_elapsed,
+        )
+        pipeline_metrics = build_pipeline_metrics(
+            source_rows=len(patient_rows),
+            chunks_used=chunks_used,
+            evidence_groups=len(narrative_groups),
+        )
+        living_status = ClientLivingStatusResolver.from_case_note_rows(patient_rows)
+
+        return SummaryRunArtifacts(
+            patient_evidence=patient_evidence,
+            summary=summary,
+            evidence=narrative_groups,
+            timings=timings,
+            living_status=living_status,
+            pipeline_metrics=pipeline_metrics,
+        )
+
+    def generate_from_upload(
+        self,
+        *,
+        las_id: int,
+        filename: str,
+        file_bytes: bytes,
+    ) -> GenerateSummaryResponse:
+        """Summarize from uploaded file bytes."""
+        patient_rows = CaseNoteUploadLoader.patient_rows_for_las(
+            ingestion=self._ingestion,
+            filename=filename,
+            file_bytes=file_bytes,
+            las_id=las_id,
+        )
+        run = self._generate_from_patient_rows(las_id=las_id, patient_rows=patient_rows)
+        response = run_artifacts_to_response(run)
+        persist_client_summary_if_enabled(repo=self._repo, settings=self._settings, response=response)
+        return response
+
+    def generate_from_db(self, *, las_id: int) -> GenerateSummaryResponse:
+        """
+        Summarize from Turso DB.
+
+        Uses dataset_pointer[DEFAULT_DATASET_ID] (default is usually "latest").
+        """
+        pointer_name = self._settings.default_dataset_id
+        resolved_dataset_id = self._repo.get_pointer(name=pointer_name)
+
+        if not resolved_dataset_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"No dataset selected. Import a dataset first, then set pointer '{pointer_name}'. "
+                    "Use POST /dataset/upload to import."
+                ),
+            )
+
+        patient_rows = self._repo.fetch_patient_rows(dataset_id=resolved_dataset_id, las_id=las_id)
+        run = self._generate_from_patient_rows(las_id=las_id, patient_rows=patient_rows)
+        response = run_artifacts_to_response(run)
+        persist_client_summary_if_enabled(repo=self._repo, settings=self._settings, response=response)
+        return response
+
+    def generate_many_from_db(
+        self,
+        *,
+        las_ids: List[int],
+        max_patients: Optional[int] = None,
+    ) -> List[GenerateSummaryResponse]:
+        cleaned: List[int] = []
+        seen = set()
+        for x in las_ids:
+            try:
+                i = int(x)
+            except Exception:
+                continue
+            if i in seen:
+                continue
+            cleaned.append(i)
+            seen.add(i)
+            if max_patients is not None and len(cleaned) >= max_patients:
+                break
+
+        if not cleaned:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No valid las_ids provided.")
+
+        out: List[GenerateSummaryResponse] = []
+        for las_id in cleaned:
+            out.append(self.generate_from_db(las_id=las_id))
+        return out

@@ -1,113 +1,169 @@
 from __future__ import annotations
 
+import secrets
 from functools import lru_cache
+from typing import Any, Generator
 
-from fastapi import Depends
+from fastapi import Depends, Header, HTTPException, status
 
 from app.core.evidence_retriever import EvidenceRetriever
+from app.db.taxonomy_constants import (
+    TABLE_CARE_SUMMARY_GUIDE_TERMS_INTERVENTIONS,
+    TABLE_CARE_SUMMARY_GUIDE_TERMS_OUTCOMES,
+    TABLE_CARE_SUMMARY_GUIDE_TERMS_PATTERNS,
+    TABLE_CARE_SUMMARY_GUIDE_TERMS_RISKS,
+    TABLE_CARE_SUMMARY_GUIDE_TERMS_TRENDS,
+)
+from app.db.session import session_scope, try_sync
 from app.services.dni_catalog import DniCatalog
 from app.services.ingestion_service import IngestionService
 from app.services.llm_service import LlmService
 from app.services.summary_service import SummaryService
+from app.services.turso_repository import TursoRepository
 from app.utils.config import Settings, get_settings
 from app.utils.decryptor import ExcelDecryptor
 
 
 @lru_cache(maxsize=1)
 def _settings() -> Settings:
-    """Load and cache Settings once per process."""
     return get_settings()
 
 
 def settings_dep() -> Settings:
-    """FastAPI dependency wrapper for Settings."""
     return _settings()
+
+
+def require_admin_key(
+    x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+    settings: Settings = Depends(settings_dep),
+) -> None:
+    expected = settings.admin_api_key
+
+    if not x_admin_key or not x_admin_key.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing X-Admin-Key header.",
+        )
+
+    if not secrets.compare_digest(x_admin_key.strip(), expected):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid admin key.",
+        )
+
+
+def db_session_dep(settings: Settings = Depends(settings_dep)) -> Generator[Any, None, None]:
+    try_sync(settings)
+    with session_scope(settings) as session:
+        yield session
+
+
+def turso_repo_dep(session: Any = Depends(db_session_dep)) -> TursoRepository:
+    return TursoRepository(session=session)
 
 
 @lru_cache(maxsize=1)
 def _excel_decryptor() -> ExcelDecryptor:
-    """Create and cache ExcelDecryptor once per process."""
     return ExcelDecryptor(settings=_settings())
 
 
 def excel_decryptor_dep(settings: Settings = Depends(settings_dep)) -> ExcelDecryptor:
-    """FastAPI dependency wrapper for ExcelDecryptor."""
     _ = settings
     return _excel_decryptor()
 
 
 @lru_cache(maxsize=1)
 def _ingestion_service() -> IngestionService:
-    """Create and cache IngestionService once per process."""
     return IngestionService(decryptor=_excel_decryptor())
 
 
 def ingestion_service_dep(settings: Settings = Depends(settings_dep)) -> IngestionService:
-    """FastAPI dependency wrapper for IngestionService."""
     _ = settings
     return _ingestion_service()
 
 
-@lru_cache(maxsize=1)
-def _dni_catalog() -> DniCatalog:
-    """Load and cache the DNI catalog once per process."""
-    s = _settings()
-    return DniCatalog.from_csv(s.dni_csv_path)
+def dni_catalog_dep(
+    settings: Settings = Depends(settings_dep),
+    repo: TursoRepository = Depends(turso_repo_dep),
+) -> DniCatalog:
+    try:
+        return DniCatalog.from_repo(repo)
+    except Exception:
+        return DniCatalog.from_csv(settings.dni_csv_path)
 
 
-def dni_catalog_dep(settings: Settings = Depends(settings_dep)) -> DniCatalog:
-    """FastAPI dependency wrapper for DniCatalog."""
-    _ = settings
-    return _dni_catalog()
+def guide_terms_dep(repo: TursoRepository = Depends(turso_repo_dep)) -> dict[str, list[str]]:
+    """
+    Load care-summary guide terms from Turso taxonomy tables.
+
+    Returns empty lists on read errors so summary generation remains available.
+    """
+    table_names = [
+        TABLE_CARE_SUMMARY_GUIDE_TERMS_OUTCOMES,
+        TABLE_CARE_SUMMARY_GUIDE_TERMS_INTERVENTIONS,
+        TABLE_CARE_SUMMARY_GUIDE_TERMS_RISKS,
+        TABLE_CARE_SUMMARY_GUIDE_TERMS_TRENDS,
+        TABLE_CARE_SUMMARY_GUIDE_TERMS_PATTERNS,
+    ]
+    out: dict[str, list[str]] = {}
+    try:
+        tax = repo.taxonomy()
+        for table_name in table_names:
+            rows = tax.list_guide_terms_with_synonyms(table_name=table_name)
+            expanded: list[str] = []
+            seen = set()
+            for item, synonyms in rows:
+                candidates = [item] + [s.strip() for s in (synonyms or "").split(",")]
+                for candidate in candidates:
+                    if not candidate:
+                        continue
+                    key = candidate.lower()
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    expanded.append(candidate)
+            out[table_name] = expanded
+    except Exception:
+        for table_name in table_names:
+            out.setdefault(table_name, [])
+    return out
 
 
-@lru_cache(maxsize=1)
-def _evidence_retriever() -> EvidenceRetriever:
-    """Create and cache EvidenceRetriever once per process."""
-    s = _settings()
-    catalog = _dni_catalog()
+def evidence_retriever_dep(
+    settings: Settings = Depends(settings_dep),
+    catalog: DniCatalog = Depends(dni_catalog_dep),
+    guide_terms_by_table: dict[str, list[str]] = Depends(guide_terms_dep),
+) -> EvidenceRetriever:
     return EvidenceRetriever(
         dni_catalog=catalog,
-        max_rows_per_dni_event=s.retriever.max_rows_per_dni_event,
-        snippet_char_limit=s.retriever.snippet_char_limit,
-        recent_context_rows=s.retriever.recent_context_rows,
+        max_rows_per_dni_event=settings.retriever.max_rows_per_dni_event,
+        snippet_char_limit=settings.retriever.snippet_char_limit,
+        recent_context_rows=settings.retriever.recent_context_rows,
+        guide_terms_by_table=guide_terms_by_table,
     )
-
-
-def evidence_retriever_dep(settings: Settings = Depends(settings_dep)) -> EvidenceRetriever:
-    """FastAPI dependency wrapper for EvidenceRetriever."""
-    _ = settings
-    return _evidence_retriever()
 
 
 @lru_cache(maxsize=1)
 def _llm_service() -> LlmService:
-    """Create and cache LlmService once per process."""
     return LlmService(settings=_settings())
 
 
 def llm_service_dep(settings: Settings = Depends(settings_dep)) -> LlmService:
-    """FastAPI dependency wrapper for LlmService."""
     _ = settings
     return _llm_service()
 
 
-@lru_cache(maxsize=1)
-def _summary_service() -> SummaryService:
-    """
-    Create and cache SummaryService once per process.
-
-    SummaryService composes ingestion + retrieval + LLM generation into one
-    testable unit and keeps the API router thin.
-    """
+def summary_service_dep(
+    settings: Settings = Depends(settings_dep),
+    repo: TursoRepository = Depends(turso_repo_dep),
+    ingestion: IngestionService = Depends(ingestion_service_dep),
+    retriever: EvidenceRetriever = Depends(evidence_retriever_dep),
+    llm: LlmService = Depends(llm_service_dep),
+) -> SummaryService:
     return SummaryService(
-        ingestion=_ingestion_service(),
-        retriever=_evidence_retriever(),
-        llm=_llm_service(),
+        ingestion=ingestion,
+        retriever=retriever,
+        llm=llm,
+        turso_repo=repo,
+        settings=settings,
     )
-
-
-def summary_service_dep(settings: Settings = Depends(settings_dep)) -> SummaryService:
-    """FastAPI dependency wrapper for SummaryService."""
-    _ = settings
-    return _summary_service()
