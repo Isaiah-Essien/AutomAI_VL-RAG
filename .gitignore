@@ -1,36 +1,34 @@
+# Archives
 *.zip
-*.csv
-
-/data
-
-data/outputs/
-data/summarizations/
-data/research_reports/
 
 
-data/initial_files/
+# Local datasets, Turso replica files, taxonomy CSVs, imports (entire tree not pushed)
+data/
 
-
-
+# Ad-hoc SQL snippets (local only; not pushed)
+sql/
 
 screenshots/
 
+# Evaluation runs (CSV + plots default under evaluation/outputs)
+evaluation/outputs/
 
+# Generated PDFs at repo root (if recreated)
+summarization_flow_overview.pdf
+
+# Secrets and credentials
 .env
 .env.local
 .env.*.local
 api_keys.txt
 secrets.txt
 credentials.json
-
-
 OPENAI_API_KEY
 openai_key.txt
-
-
 .huggingface/token
 hf_token.txt
 
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -54,20 +52,16 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
-
-
 venv/
 ENV/
 env/
-.venv
+.venv/
 env.bak/
 venv.bak/
-
-
 pip-log.txt
 pip-delete-this-directory.txt
 
-
+# Testing / coverage
 .tox/
 .nox/
 .coverage
@@ -80,28 +74,26 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-
-.ipynb_checkpoints
+# Jupyter
+.ipynb_checkpoints/
 *.ipynb
 
-
+# IPython
 profile_default/
 ipython_config.py
 
-
 .python-version
 
+# Tool caches
+.ruff_cache/
+.mypy_cache/
 
+# Editors / OS
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-.DS_Store
-.sublime-project
-.sublime-workspace
-
-
 .DS_Store
 .DS_Store?
 ._*
@@ -112,24 +104,15 @@ Thumbs.db
 .AppleDouble
 .LSOverride
 *.lnk
+.sublime-project
+.sublime-workspace
 
-
+# Logs and temp
 *.log
 logs/
 *.log*
-
 *.tmp
 *.bak
-*.swp
-*.swo
 temp/
 tmp/
 .temp/
-
-
-
-.idea
-*.sublime-project
-*.sublime-workspace
-.vscode/
-*.DS_Store

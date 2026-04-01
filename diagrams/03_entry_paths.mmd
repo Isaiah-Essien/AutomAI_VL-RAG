@@ -1,0 +1,15 @@
+flowchart LR
+  subgraph DB_path["generate_from_db"]
+    P1[Resolve dataset pointer] --> P2[fetch_patient_rows]
+    P2 --> G["_generate_from_patient_rows"]
+  end
+
+  subgraph UP_path["generate_from_upload"]
+    U1[CaseNoteUploadLoader] --> G
+  end
+
+  subgraph BATCH["generate_many_from_db"]
+    B1[Resolve + cap LAS IDs] --> B2[Loop generate_from_db]
+  end
+
+  G --> OUT[Response + optional persist to clients]

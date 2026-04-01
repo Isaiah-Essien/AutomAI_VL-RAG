@@ -6,38 +6,17 @@ from typing import List, Sequence, Union
 
 import pandas as pd
 
+from app.services.turso_repository import TursoRepository
 
 PathLike = Union[str, Path]
 
 
 @dataclass(frozen=True)
 class DniCatalog:
-    """
-    Loads and validates the "Do Not Ignore" (DNI) event catalog from a CSV file.
-
-    The catalog defines event types that must not be missed during summarization.
-    """
-
     events: Sequence[str]
 
     @classmethod
     def from_csv(cls, csv_path: PathLike) -> "DniCatalog":
-        """
-        Load a DNI catalog from a CSV.
-
-        Expected schema:
-        - A column named "Event" containing the event type names.
-
-        Args:
-            csv_path: Path to DNI CSV.
-
-        Returns:
-            DniCatalog: Validated catalog instance.
-
-        Raises:
-            FileNotFoundError: If the CSV path does not exist.
-            ValueError: If the CSV schema/content is invalid.
-        """
         path = Path(csv_path)
         if not path.exists():
             raise FileNotFoundError(f"DNI CSV not found: {path}")
@@ -48,7 +27,6 @@ class DniCatalog:
         if "Event" not in df.columns:
             raise ValueError("DNI CSV must contain a column named 'Event'.")
 
-        # Clean and validate events
         events: List[str] = []
         for raw in df["Event"].tolist():
             if raw is None:
@@ -57,24 +35,28 @@ class DniCatalog:
             if s:
                 events.append(s)
 
-        # Ensure non-empty and de-duplicated (preserve original order)
-        seen = set()
-        unique_events: List[str] = []
-        for e in events:
-            if e not in seen:
-                unique_events.append(e)
-                seen.add(e)
-
-        if not unique_events:
+        unique = cls._dedupe_preserve_order(events)
+        if not unique:
             raise ValueError("DNI CSV contains no valid events in the 'Event' column.")
+        return cls(events=unique)
 
-        return cls(events=unique_events)
+    @classmethod
+    def from_repo(cls, repo: TursoRepository) -> "DniCatalog":
+        events = repo.list_dni_events()
+        unique = cls._dedupe_preserve_order(events)
+        if not unique:
+            raise ValueError("do_not_ignore_events_always_include_in_summary has no rows.")
+        return cls(events=unique)
 
     def as_list(self) -> List[str]:
-        """
-        Return the DNI event names as a list.
-
-        Returns:
-            List[str]: DNI event names.
-        """
         return list(self.events)
+
+    @staticmethod
+    def _dedupe_preserve_order(items: Sequence[str]) -> List[str]:
+        seen = set()
+        out: List[str] = []
+        for x in items:
+            if x not in seen:
+                out.append(x)
+                seen.add(x)
+        return out

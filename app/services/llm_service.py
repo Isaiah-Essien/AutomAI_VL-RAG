@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
 from openai import OpenAI
 
 from app.utils.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,8 @@ class LlmService:
             messages.append({"role": "system", "content": system_message.strip()})
         messages.append({"role": "user", "content": prompt.strip()})
 
+        primary_error: Exception | None = None
+
         # Primary attempt
         try:
             resp = self._primary_client.chat.completions.create(
@@ -83,8 +88,9 @@ class LlmService:
             if not text:
                 raise RuntimeError("Primary model returned an empty response.")
             return text, cfg.primary_model
-        except Exception:
-            pass
+        except Exception as exc:
+            primary_error = exc
+            logger.warning("Primary LLM call failed for model=%s: %s", cfg.primary_model, exc)
 
         # Fallback attempt
         try:
@@ -99,8 +105,11 @@ class LlmService:
             if not text:
                 raise RuntimeError("Fallback model returned an empty response.")
             return text, cfg.fallback_model
-        except Exception as e:
-            raise RuntimeError("Both primary and fallback LLM calls failed.") from e
+        except Exception as exc:
+            logger.error("Fallback LLM call failed for model=%s: %s", cfg.fallback_model, exc)
+            raise RuntimeError(
+                f"Both primary and fallback LLM calls failed. Primary error: {primary_error!r}. Fallback error: {exc!r}."
+            ) from exc
 
     @staticmethod
     def _extract_text(response: Any) -> str:

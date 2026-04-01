@@ -1,0 +1,51 @@
+%%{init: {'theme':'base','flowchart':{'useMaxWidth':false},'themeVariables':{'fontFamily':'Inter, Segoe UI, Arial','primaryTextColor':'#0f172a','lineColor':'#475569'}}}%%
+flowchart LR
+  INFO["Order: salience pass only reads existing case notes—then the draft—then sentence-to-row audit. Nothing is fabricated as evidence before the narrative."]
+  INFO --> HTTP
+
+  subgraph E1["Entry"]
+    HTTP["FastAPI /summary · /summary/batch"] --> SRC{Dataset path}
+    SRC -->|pointer| TQ["TursoRepository.fetch_patient_rows"]
+    SRC -->|upload| UL["CaseNoteUploadLoader"]
+    TQ --> ROWS["CaseNoteRow list"]
+    UL --> ROWS
+  end
+
+  subgraph E2["Pre-synthesis: anchor to the record"]
+    ROWS --> EV["Salience + priority signals from notes (rules + catalogues)"]
+    EV -.-> TX["DNI catalog + guide-term taxonomy"]
+    ROWS --> PROF["build_summary_data_profile"]
+    ROWS --> WIN["SummaryPromptWindowingBuilder"]
+    EV --> PROMPT["RedcarPromptV1.build"]
+    PROF --> PROMPT
+    WIN --> PROMPT
+  end
+
+  subgraph E3["Generation"]
+    PROMPT --> LLM["LlmService.generate_text"]
+    LLM --> WC{"Word count in profile band?"}
+    WC -->|no| RET["Single rewrite retry"]
+    RET --> LLM
+    WC -->|yes| NEG["Align sentences to source rows (audit trail)"]
+    NEG --> PAY["SummaryPayload + strip citations"]
+  end
+
+  subgraph E4["API response"]
+    PAY --> RES["GenerateSummaryResponse"]
+    RES --> LS["living_status deceased_flag"]
+    RES --> TIM["timings total_seconds · llm_seconds · context_seconds"]
+    RES --> MET["pipeline_metrics rows · chunks · audit groups"]
+    RES --> BODY["summary.narrative · grouped row citations"]
+    RES -.-> PERS["persist_client_summary_if_enabled"]
+  end
+
+  classDef entry fill:#dbeafe,stroke:#1d4ed8,color:#0f172a;
+  classDef prep fill:#dcfce7,stroke:#166534,color:#0f172a;
+  classDef gen fill:#ede9fe,stroke:#6d28d9,color:#0f172a;
+  classDef out fill:#fef3c7,stroke:#b45309,color:#0f172a;
+  classDef note fill:#f1f5f9,stroke:#64748b,color:#0f172a;
+  class INFO note;
+  class HTTP,SRC,TQ,UL,ROWS entry;
+  class EV,TX,PROF,WIN,PROMPT prep;
+  class LLM,WC,RET,NEG,PAY gen;
+  class RES,LS,TIM,MET,BODY,PERS out;

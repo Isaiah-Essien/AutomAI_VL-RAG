@@ -1,0 +1,42 @@
+flowchart TB
+  subgraph Client
+    HTTP[HTTP client]
+  end
+
+  subgraph FastAPI["FastAPI app"]
+    RSum["/summary"]
+    RBatch["/summary/batch"]
+    RDs["/dataset/*"]
+    RH["/health"]
+  end
+
+  subgraph Services["Core services"]
+    SS[SummaryService]
+    TR[TursoRepository]
+    ING[IngestionService]
+    EV[Salience pass (EvidenceRetriever)]
+    LLM[LlmService]
+    UP[CaseNoteUploadLoader]
+    PERS[persist_client_summary_if_enabled]
+  end
+
+  subgraph Data["Turso / files"]
+    DB[(Turso: case notes, datasets, pointers, clients)]
+    XLSX[Uploaded .xlsx / .csv]
+  end
+
+  HTTP --> RSum
+  HTTP --> RBatch
+  RSum --> SS
+  RBatch --> SS
+  RDs --> TR
+  SS --> TR
+  SS --> EV
+  SS --> LLM
+  SS --> PERS
+  PERS --> DB
+  RSum -->|upload mode| UP
+  UP --> ING
+  UP --> SS
+  TR --> DB
+  XLSX -.-> UP

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime, date
+from datetime import date, datetime
 from enum import Enum
 from typing import List, Optional
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Sex(str, Enum):
@@ -12,6 +12,17 @@ class Sex(str, Enum):
     male = "Male"
     female = "Female"
     unknown = "Unknown"
+
+
+class ClientLivingStatus(str, Enum):
+    """
+    Coarse living status from structured case-note ``deceased_flag`` values.
+
+    ``unknown`` means no explicit true/false flag was present on loaded rows.
+    """
+    deceased = "deceased"
+    alive = "alive"
+    unknown = "unknown"
 
 
 class EvidenceCategory(str, Enum):
@@ -49,6 +60,18 @@ class CaseNoteRow(BaseModel):
     casenote_details: str = Field(..., min_length=1, description="Case note content/details.")
 
     created_by_team: Optional[str] = Field(default=None)
+    deceased_flag: Optional[bool] = Field(
+        default=None,
+        description="Optional source-system deceased indicator (True/False) when provided.",
+    )
+    considered_disabled: Optional[bool] = Field(
+        default=None,
+        description="Optional source-system disability flag (True/False) when provided.",
+    )
+    lives_alone_flag: Optional[bool] = Field(
+        default=None,
+        description="Optional source-system lives-alone flag (True/False) when provided.",
+    )
 
     gender: Optional[str] = Field(default=None)
     ethnicity: Optional[str] = Field(default=None)
@@ -181,6 +204,10 @@ class SummaryPayload(BaseModel):
 
     narrative: str = Field(..., min_length=1, description="Narrative summary.")
     model_used: str = Field(..., min_length=1, description="Model name used for the summary.")
+    narrative_cited: Optional[str] = Field(
+        default=None,
+        description="Same narrative with inline [rN] citations (before cleaning); persisted to Turso clients.",
+    )
 
     @field_validator("narrative")
     @classmethod
@@ -249,14 +276,105 @@ class GenerateSummaryRequest(BaseModel):
     window_months: Optional[int] = Field(default=None, ge=1, le=24)
 
 
+class SummaryTimings(BaseModel):
+    """Wall-clock timings for the summary request (seconds only)."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    total_seconds: float = Field(
+        ...,
+        ge=0.0,
+        description="End-to-end time for the full request path.",
+    )
+    llm_seconds: float = Field(
+        ...,
+        ge=0.0,
+        description="Time spent waiting on LLM API calls only.",
+    )
+    context_seconds: float = Field(
+        ...,
+        ge=0.0,
+        description="Time spent loading data, building evidence, and preparing the prompt.",
+    )
+
+
+class SummaryPipelineMetrics(BaseModel):
+    """Non-timing pipeline facts (chunk counts, row counts, etc.)."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source_case_note_rows: int = Field(..., ge=0, description="Case-note rows loaded for this LAS.")
+    llm_context_chunks_used: int = Field(
+        ...,
+        ge=0,
+        description="Structured + raw note chunks counted for the LLM context budget.",
+    )
+    narrative_evidence_groups: int = Field(
+        ...,
+        ge=0,
+        description="Sentence-aligned evidence groups in the response.",
+    )
+
+
 class GenerateSummaryResponse(BaseModel):
     """Clean response payload for summary generation."""
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     demographics: PatientDemographics
-    llm_response_time_s: float = Field(..., ge=0.0, description="Total time spent in LLM calls (seconds).")
+    living_status: ClientLivingStatus = Field(
+        ...,
+        description="From structured deceased_flag on loaded rows (unknown if unset).",
+    )
+    timings: SummaryTimings
+    pipeline_metrics: SummaryPipelineMetrics
     summary: SummaryPayload
     evidence: List[NarrativeEvidenceGroup] = Field(default_factory=list)
+
+
+class BatchGenerateSummaryRequest(BaseModel):
+    """
+    Internal batch parameters for POST /summary/batch (built from ``X-*`` headers only).
+
+    Not accepted as a JSON body on the wire; use ``X-All-Patients``, ``X-Las-Ids``,
+    ``X-Max-Patients``.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    las_ids: Optional[List[int]] = Field(
+        default=None,
+        description="LAS IDs to summarize (deduped, order kept when all_patients is false).",
+    )
+    all_patients: bool = Field(
+        default=False,
+        description="Include every LAS ID with case notes in the default dataset (union with las_ids).",
+    )
+    max_patients: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Optional cap for this request (combined with SUMMARY_BATCH_MAX_PATIENTS when set).",
+    )
+
+    @model_validator(mode="after")
+    def _at_least_one_source(self) -> BatchGenerateSummaryRequest:
+        if not self.all_patients and (self.las_ids is None or len(self.las_ids) == 0):
+            raise ValueError("Provide non-empty las_ids or set all_patients to true.")
+        return self
+
+
+class BatchGenerateSummaryItem(BaseModel):
+    """One item result for a batch summary call."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    las_id: int
+    ok: bool
+    result: Optional[GenerateSummaryResponse] = None
+    error: Optional[str] = None
+
+
+class BatchGenerateSummaryResponse(BaseModel):
+    """Response payload for generating multiple summaries."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    dataset_id_resolved: Optional[str] = None
+    items: List[BatchGenerateSummaryItem]
 
 
 class HealthResponse(BaseModel):
@@ -266,3 +384,5 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     service: str = "redcar-long-term-summary"
     timestamp_utc: datetime = Field(default_factory=lambda: datetime.utcnow())
+    turso_connection_mode: Optional[str] = None
+    turso_database_host: Optional[str] = None
