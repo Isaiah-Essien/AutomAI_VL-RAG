@@ -65,14 +65,16 @@ async def generate_summary_batch(
     """
     Generate summaries for many patients in one request.
 
-    Pass parameters **only** as headers (same style as ``X-Admin-Key``). At least one of
-    ``X-All-Patients``, ``X-Las-Ids``, or ``X-Max-Patients`` must be non-empty.
+    Pass parameters **only** as headers (same style as ``X-Admin-Key``). You must identify **which**
+    patients to run: set ``X-All-Patients: true`` (or ``1``, ``yes``, ``all``) and/or
+    ``X-Las-Ids: 10,20,30``. Optional ``X-Max-Patients`` caps how many IDs are processed (combined
+    with env ``SUMMARY_BATCH_MAX_PATIENTS`` when set). ``X-Max-Patients`` alone is not valid.
 
-    - ``X-All-Patients: true`` (or ``1``, ``yes``, ``all``) — every LAS ID in the default dataset
-    - ``X-Las-Ids: 10,20,30`` — comma-separated LAS IDs
-    - ``X-Max-Patients: 10`` — cap this request (combine with env ``SUMMARY_BATCH_MAX_PATIENTS`` if set)
+    - ``X-All-Patients`` — every LAS ID in the default dataset (union with explicit IDs if both sent)
+    - ``X-Las-Ids`` — comma-separated LAS IDs
 
-    Responses are JSON only; generated text is **not** written back to Turso (case notes are unchanged).
+    Case notes in Turso are not modified. When ``PERSIST_CLIENT_SUMMARY_TO_CLIENTS`` is enabled,
+    each generated summary is upserted into the ``clients`` table (including ``narrative_evidence_json``).
     """
     header_req = SummaryBatchHeaderParser.try_build_request(
         x_all_patients=x_all_patients,

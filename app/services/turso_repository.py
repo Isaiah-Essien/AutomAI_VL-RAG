@@ -147,31 +147,38 @@ class TursoRepository:
         religion: Optional[str],
         lsoa_code: Optional[str],
         housing_provider: Optional[str],
+        living_status: str,
         narrative: str,
         narrative_cited: Optional[str],
         model_used: str,
+        narrative_evidence_json: str,
     ) -> None:
         """
         Insert or replace one row in ``clients`` (primary key ``las_id``).
 
         ``narrative`` is citation-clean; ``narrative_cited`` stores inline [rN] text when set.
+        ``living_status`` matches API values: deceased, alive, unknown.
+        ``narrative_evidence_json`` stores the API-shaped ``evidence`` array (snippet + cited rows).
         """
         self.session.execute(
             """
             INSERT INTO clients(
                 las_id, gender, ethnicity, religion, lsoa_code, housing_provider,
-                narrative, narrative_cited, model_used
+                living_status,
+                narrative, narrative_cited, model_used, narrative_evidence_json
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(las_id) DO UPDATE SET
                 gender = excluded.gender,
                 ethnicity = excluded.ethnicity,
                 religion = excluded.religion,
                 lsoa_code = excluded.lsoa_code,
                 housing_provider = excluded.housing_provider,
+                living_status = excluded.living_status,
                 narrative = excluded.narrative,
                 narrative_cited = excluded.narrative_cited,
-                model_used = excluded.model_used
+                model_used = excluded.model_used,
+                narrative_evidence_json = excluded.narrative_evidence_json
             """,
             [
                 int(las_id),
@@ -180,9 +187,11 @@ class TursoRepository:
                 religion,
                 lsoa_code,
                 housing_provider,
+                living_status,
                 narrative,
                 narrative_cited,
                 model_used,
+                narrative_evidence_json,
             ],
         )
         self.session.commit()

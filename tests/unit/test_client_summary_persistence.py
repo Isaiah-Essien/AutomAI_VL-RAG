@@ -6,16 +6,32 @@ from unittest.mock import MagicMock
 from app.core.models import (
     ClientLivingStatus,
     GenerateSummaryResponse,
+    NarrativeEvidenceGroup,
+    NarrativeEvidenceRow,
     PatientDemographics,
     SummaryPayload,
     SummaryPipelineMetrics,
     SummaryTimings,
 )
 from app.services.client_summary_persistence import persist_client_summary_if_enabled
+from app.services.narrative_evidence_storage_codec import NarrativeEvidenceStorageCodec
 from app.utils.config import Settings
 
 
 def _minimal_response() -> GenerateSummaryResponse:
+    evidence = [
+        NarrativeEvidenceGroup(
+            snippet="Hello world",
+            rows=[
+                NarrativeEvidenceRow(
+                    row_id=1,
+                    casenote_date="2020-01-01T12:00:00",
+                    casenote_type="Note",
+                    dni_type=None,
+                )
+            ],
+        )
+    ]
     return GenerateSummaryResponse(
         demographics=PatientDemographics(las_id=42),
         living_status=ClientLivingStatus.unknown,
@@ -34,7 +50,7 @@ def _minimal_response() -> GenerateSummaryResponse:
             model_used="m1",
             narrative_cited="Hello [r1] world.",
         ),
-        evidence=[],
+        evidence=evidence,
     )
 
 
@@ -56,10 +72,11 @@ class TestPersistClientSummaryIfEnabled:
         repo = MagicMock()
         settings = MagicMock(spec=Settings)
         settings.persist_client_summary_to_clients = True
+        response = _minimal_response()
         persist_client_summary_if_enabled(
             repo=repo,
             settings=settings,
-            response=_minimal_response(),
+            response=response,
         )
         repo.upsert_client_summary_row.assert_called_once()
         kwargs = repo.upsert_client_summary_row.call_args.kwargs
@@ -67,3 +84,7 @@ class TestPersistClientSummaryIfEnabled:
         assert kwargs["narrative"] == "Hello world."
         assert kwargs["narrative_cited"] == "Hello [r1] world."
         assert kwargs["model_used"] == "m1"
+        assert kwargs["narrative_evidence_json"] == NarrativeEvidenceStorageCodec.to_storage_json(
+            response.evidence
+        )
+        assert kwargs["living_status"] == "unknown"

@@ -1,30 +1,24 @@
-# Redcar Long-Term Summary Service
+# Vector-Free Retrieval for Grounded Longitudinal Large Language Model Generation: A Deterministic Salience Pipeline for High-Stakes Summarization of Clinical Data (Research Codebase)
 
-FastAPI service that generates structured, citation-backed longitudinal summaries from case-note history stored in Turso or supplied via upload (encrypted `.xlsx` or redacted `.csv`).
+Research implementation for **grounded longitudinal summarization** of clinical case-note histories using **deterministic, vector-free retrieval** and **large language model** generation. The system targets **high-stakes** settings where **hallucination** (unsupported claims) and **misses** (omitted salient events) must be controlled, and where **auditability** matters more than opaque semantic similarity search.
 
-## What it does
+**Research angle.** Retrieval does **not** use embedding indexes. A **salience pass** (rules, priority taxonomies, safeguarding signals, structured flags, recent-context windows) selects material **only from existing notes** before synthesis. A **data profile** encodes timeline coverage and a **dynamic word band**; **windowing** fits context to model limits; the generator runs once with **at most one length rewrite**; **sentence-to-row** alignment yields **grouped citations** for audit. Positioning aligns with **trustworthy, privacy-conscious, and ethically deployable** use of large language models on longitudinal clinical text.
 
-- Loads all case-note rows for a client (LAS ID) from the active dataset or from an uploaded file.
-- Runs a **salience pass** (rules + DNI / Care Summary Guide catalogues) over **existing notes only**—no new clinical facts are invented before the language model runs.
-- Builds a **data profile** (note volume, timeline span, gaps) so the prompt includes honest **data coverage** language and a **dynamic min–max word band** for the narrative.
-- Chunks structured retriever output and raw note text for the LLM when **windowing** is enabled (see below).
-- Calls the LLM once (plus **one optional rewrite** if the draft is outside the word band).
-- Aligns sentences to source rows for audit-style **grouped citations** after the draft exists.
-- Returns demographics, **`living_status`** (from structured `deceased_flag` on notes), **timings**, **pipeline metrics**, narrative, and grouped citations.
+**Stack.** [FastAPI](https://fastapi.tiangolo.com/) service, [Turso](https://turso.tech/) (libSQL) for structured storage, optional file upload path (e.g. encrypted spreadsheets or redacted CSV). Evaluation uses batch runs, a **standard rubric** (readability, understandability, factual credibility, citation quality), and optional plotting.
 
-Separation of concerns: thin routers → `SummaryService` orchestration → core (retrieval, windowing, narrative assembly) → Turso / LLM / ingestion.
+---
 
-## Summarization flow (end-to-end)
+## Research contribution (at a glance)
 
-1. **Ingest path** — Resolve dataset pointer (usually `latest`), `fetch_patient_rows`, or parse upload via `CaseNoteUploadLoader`.
-2. **Pre-synthesis** — `EvidenceRetriever.build_patient_evidence` highlights priority lines using DNI and guide-term taxonomies loaded at startup. In parallel, `build_summary_data_profile` sets word targets and a coverage paragraph from the real timeline.
-3. **Windowing** — `SummaryPromptWindowingBuilder` produces structured and raw note chunks within configured character budgets.
-4. **Prompt** — `RedcarPromptV1.build` assembles demographics, chunks, data coverage, and instructions.
-5. **Generation** — `LlmService.generate_text`; if word count is outside the profile band, **one** rewrite with the same facts and citations.
-6. **Post-process** — `build_grouped_narrative_evidence`, strip inline citations for the public narrative, build timings and pipeline metrics, resolve `living_status` from case-note rows.
-7. **Response** — `GenerateSummaryResponse`; optional upsert to Turso `clients` when `PERSIST_CLIENT_SUMMARY_TO_CLIENTS` is true.
+| Theme | Mechanism in code |
+|--------|-------------------|
+| Vector-free retrieval | `app/core/evidence_retriever.py` (deterministic salience; no embeddings) |
+| Coverage-aware prompting | `app/core/summary_data_profile.py`, `app/prompts/` |
+| Context control | `app/services/summary_prompt_windowing.py`, `app/utils/windowing_defaults.py` |
+| Grounding / audit trail | `app/core/narrative_evidence.py` (sentence-to-row grouped citations) |
+| Evaluation | `evaluation/` (batch runs, LLM-as-judge rubric, CSV, plots) |
 
-Mermaid sources live under `diagrams/` (e.g. `full_pipeline_landscape.mmd`, `02_summarization_pipeline.mmd`, `05_stakeholder_summary_flow.mmd`). Regenerate the landscape PNG after editing:
+Diagram sources: `diagrams/` (e.g. `full_pipeline_landscape.mmd`, `02_summarization_pipeline.mmd`). Export PNGs after edits:
 
 ```bash
 python scripts/export_architecture_diagrams.py
@@ -32,23 +26,30 @@ python scripts/export_architecture_diagrams.py
 
 (Requires network access to the Kroki render service.)
 
-## What changed recently (high level)
+---
 
-- **API contract** — `timings` exposes only **seconds**: `total_seconds`, `llm_seconds`, `context_seconds`. Row counts, chunk counts, and narrative evidence group counts are under **`pipeline_metrics`**, not mixed into timings.
-- **`living_status`** — `deceased` | `alive` | `unknown`, derived from structured **`deceased_flag`** on loaded rows (`ClientLivingStatusResolver`), not from free-text inference alone.
-- **Case-note model** — Optional structured flags (`deceased_flag`, `considered_disabled`, `lives_alone_flag`) flow through ingestion, Turso, and retrieval.
-- **Taxonomy** — Care Summary Guide CSVs (interventions, outcomes, patterns, risks, trends) plus DNI; import scripts under `scripts/`.
-- **Bulk import** — `scripts/import_case_notes_to_turso.py` supports resume and optional `CASE_NOTES_IMPORT_DIRECT_CLOUD=1` for long runs against Turso cloud.
-- **Clarity** — Diagrams and docs describe **salience / anchor-to-record** before the LLM and **sentence-to-row audit** after the draft, so “evidence before summary” is framed as **selection from the record**, not fabrication.
+## End-to-end pipeline
 
-## Repository layout (sketch)
+1. **Ingest** — Resolve dataset pointer (usually `latest`), `fetch_patient_rows`, or parse uploads via `CaseNoteUploadLoader`.
+2. **Pre-synthesis** — `EvidenceRetriever.build_patient_evidence` applies taxonomies (e.g. DNI and Care Summary Guide terms). In parallel, `build_summary_data_profile` sets word targets and a coverage paragraph from the real timeline.
+3. **Windowing** — `SummaryPromptWindowingBuilder` produces structured and raw note chunks within character budgets.
+4. **Prompt** — Prompt template in `app/prompts/` assembles demographics, chunks, data coverage, and instructions.
+5. **Generation** — `LlmService.generate_text`; if word count is outside the profile band, **one** rewrite with the same facts and citations.
+6. **Post-process** — `build_grouped_narrative_evidence`, strip inline citations for the public narrative, timings, pipeline metrics, `living_status` from structured case-note fields.
+7. **Response** — `GenerateSummaryResponse`; optional persistence to Turso `clients` when `PERSIST_CLIENT_SUMMARY_TO_CLIENTS` is true.
+
+Separation of concerns: thin routers → `SummaryService` → core (retrieval, windowing, narrative assembly) → Turso / LLM / ingestion.
+
+---
+
+## Repository layout
 
 ```text
 app/
   api/routers/          # summary, dataset, health
   core/                 # models, evidence_retriever, windowing, summary_data_profile, living_status_resolver, narrative_evidence
   db/                   # turso schema, taxonomy
-  prompts/              # redcar_prompt_v1
+  prompts/              # summarization prompt template
   services/             # SummaryService, TursoRepository, ingestion, LLM, windowing
   utils/                # config, decryptor, windowing defaults
 diagrams/               # .mmd sources (and exported .png where checked in)
@@ -58,11 +59,11 @@ tests/
 main.py
 ```
 
-## Taxonomy in Turso (DNI + guide terms)
+---
 
-Canonical table names are in `app/db/taxonomy_constants.py`. Place CSV exports under a local **`data/`** directory (that folder is **gitignored**; keep copies on your machine or object storage).
+## Taxonomy and data (local)
 
-Import all guide-term tables and DNI-related taxonomy:
+Canonical table names: `app/db/taxonomy_constants.py`. Place CSV exports under a local **`data/`** directory (**gitignored**).
 
 ```bash
 python scripts/import_taxonomy_csvs_to_turso.py
@@ -74,44 +75,39 @@ DNI-only (uses `DNI_CSV_PATH` or default under `data/`):
 python scripts/import_dni_to_turso.py
 ```
 
-Full imports replace each table from its CSV. For incremental upserts, use `TaxonomyRepository` helpers as documented in code.
+Full imports replace each table from its CSV. Incremental upserts: `TaxonomyRepository` in code.
 
-## API response shape (summary)
+---
 
-Successful summary responses are `GenerateSummaryResponse`-shaped:
+## API response shape (summary endpoint)
 
-- **`demographics`** — LAS ID and optional demographic fields.
-- **`living_status`** — `deceased` | `alive` | `unknown` (structured flags on notes).
-- **`timings`** — `total_seconds`, `llm_seconds`, `context_seconds` (wall-clock seconds only).
+Successful responses follow `GenerateSummaryResponse`:
+
+- **`demographics`** — Client identifier (LAS ID) and optional demographic fields.
+- **`living_status`** — `deceased` | `alive` | `unknown` from structured **`deceased_flag`** on notes (`ClientLivingStatusResolver`), not free-text inference alone.
+- **`timings`** — `total_seconds`, `llm_seconds`, `context_seconds` (seconds only).
 - **`pipeline_metrics`** — e.g. `source_case_note_rows`, `llm_context_chunks_used`, `narrative_evidence_groups`.
-- **`summary`** — `narrative` (reader-facing), `model_used`; internal `narrative_cited` may be excluded from OpenAPI for public routes.
-- **`evidence`** — List of narrative sentence groups with row-level back-references.
+- **`summary`** — `narrative` (reader-facing), `model_used`.
+- **`evidence`** — Narrative sentence groups with row-level back-references.
 
-Older top-level fields such as `llm_response_time_s` / `llm_api_time_s` are **removed**; use `timings` instead.
+Invalid or missing row references in the narrative can return **422** where enforced (`app/core/narrative_evidence.py`).
 
-## Key design notes
+---
 
-### Thin routers
+## Design notes
 
-`POST /summary` and related routes validate input and delegate to `SummaryService`.
+- **Routers** — `POST /summary` and related routes validate input and delegate to `SummaryService`.
+- **Orchestration** — Load rows → salience + data profile → windowing → prompt → large language model (+ optional length retry) → grouped citations → timings / metrics / `living_status` → response.
+- **Sentence-aligned output** — Grouped evidence ties sentences to cited rows; snippet selection is deterministic from the narrative and cited rows (no extra model call for snippets).
+- **Structured flags** — Optional fields such as `deceased_flag`, `considered_disabled`, `lives_alone_flag` flow through ingestion, Turso, and retrieval.
 
-### SummaryService
-
-Orchestrates: load rows → salience + data profile → windowing → prompt → LLM (+ optional length retry) → grouped citations → timings / metrics / `living_status` → response.
-
-### Sentence-aligned output
-
-Grouped evidence entries tie narrative sentences to cited rows (snippet highlights, nested row metadata). Snippet selection is deterministic from the narrative and cited rows (no extra LLM for snippets).
-
-### Citations
-
-Invalid or missing row references in the narrative can surface as **422** validation errors where enforced (`app/core/narrative_evidence.py`).
+---
 
 ## Running the service
 
-1. **Dependencies** — Python 3.11+. Install packages used by the app (e.g. FastAPI, Uvicorn, Pydantic, `python-dotenv`, `libsql`, and any Excel/decrypt libraries your ingestion path needs). Use your team’s lockfile or environment if you have one.
+1. **Dependencies** — Python 3.11+. Install application dependencies (FastAPI, Uvicorn, Pydantic, `python-dotenv`, `libsql`, and any Excel/decrypt libraries required for your ingestion path). Use the project lockfile or environment if provided.
 
-2. **Environment** — Copy `.env.example` to `.env` and set Turso URL/token, `ADMIN_API_KEY`, `AI_GATEWAY_KEY` (or equivalent), `DNI_CSV_PATH`, and optional windowing / import variables.
+2. **Environment** — Copy `.env.example` to `.env` and set Turso URL/token, `ADMIN_API_KEY`, gateway keys for the large language model, `DNI_CSV_PATH`, and optional windowing / import variables.
 
 3. **Start**
 
@@ -119,28 +115,34 @@ Invalid or missing row references in the narrative can surface as **422** valida
 uvicorn main:app --reload
 ```
 
-**Turso mode** — If `TURSO_LOCAL_DB_PATH` is set, the app uses an **embedded replica**; if empty, it uses **direct cloud** access. See startup logs from `app/utils/turso_connection_info.py`.
+**Turso** — If `TURSO_LOCAL_DB_PATH` is set, the app uses an **embedded replica**; if empty, **direct cloud** access. See `app/utils/turso_connection_info.py` startup logs.
 
-## Endpoints (short)
+---
+
+## HTTP endpoints (short)
 
 - **`GET /health`** — Public.
 - **`POST /summary`** — Multipart: `las_id`, optional `file` for upload mode.
 - **`POST /summary/batch`** — Batch parameters via headers (`X-Admin-Key` plus `X-All-Patients`, `X-Las-Ids`, `X-Max-Patients` as documented).
-- **`GET /dataset/las-ids`**, **`GET /dataset/client-las-ids`** — LAS lists for the default dataset / clients table.
+- **`GET /dataset/las-ids`**, **`GET /dataset/client-las-ids`** — Lists for the default dataset / clients table.
 - Other **`/dataset/*`** routes for import and pointer management.
 
-All except **`GET /health`** require header **`X-Admin-Key`** matching `ADMIN_API_KEY`.
+All except **`GET /health`** require **`X-Admin-Key`** matching `ADMIN_API_KEY`.
+
+---
 
 ## Windowing and chunking
 
-Windowing is on for production API paths: structured retriever text and raw case-note JSON lines are chunked using shared character limits and overlap. If forward chunking stops before the end of the timeline, a **tail chunk** may append so late rows still appear.
+Production paths chunk structured retriever text and raw case-note lines using shared limits and overlap. A **tail chunk** may append so late timeline rows still appear.
 
-Tune in `.env` (defaults in `app/utils/windowing_defaults.py`; wiring via `get_settings`):
+Tune in `.env` (defaults in `app/utils/windowing_defaults.py`):
 
 - `MAX_CHARS_PER_CHUNK`, `OVERLAP_CHARS`, `MAX_LLM_CHUNKS`
 - `WINDOWING_HARD_MAX_EVENT_CHARS`, optional `WINDOWING_MAX_DETAIL_CHARS_PER_EVENT`
 
-## Evaluation (research)
+---
+
+## Evaluation (reproducibility)
 
 ```bash
 python -m evaluation 100,200,300
@@ -148,13 +150,15 @@ python -m evaluation -a
 python -m evaluation -n myrun -o evaluation/outputs 50,51
 ```
 
-- **`IDS`** — positional LAS list; **`-a`** — all patients in dataset; **`-n`**, **`-o`**, **`--no-plot`** as needed.
-- Each run is scored with the standard LLM judge rubric when configured.
-- Outputs default under **`evaluation/outputs/`** (ignored by git for local runs).
+- **Positional IDs** — LAS list; **`-a`** — all patients in dataset; **`-n`**, **`-o`**, **`--no-plot`** as needed.
+- Successful runs can be scored with the **standard quality rubric** via the configured judge (`evaluation/standard_quality_rubric.py`, `evaluation/quality_scorer.py`).
+- Outputs default under **`evaluation/outputs/`** (typically gitignored for local runs).
 
 ```bash
 python -m evaluation.plot_results path/to/run.csv --output-dir evaluation/outputs
 ```
+
+---
 
 ## Case note import
 
@@ -164,13 +168,19 @@ python scripts/import_case_notes_to_turso.py
 
 Set `CASE_NOTES_FILE_PATH` in `.env`. For large imports, if Hrana returns **stream not found** in embedded-replica mode, set **`CASE_NOTES_IMPORT_DIRECT_CLOUD=1`** for that script only.
 
-## Turso `clients` table
+---
 
-When `PERSIST_CLIENT_SUMMARY_TO_CLIENTS` is true, successful `POST /summary` (and batch items) **upsert** narrative and demographics by `las_id`.
+## Optional persistence
 
-## SQL helpers
+When `PERSIST_CLIENT_SUMMARY_TO_CLIENTS` is true, successful `POST /summary` (and batch items) **upsert** narrative and demographics by `las_id` in Turso.
 
-Example listing queries can live in a local **`sql/`** directory (also **gitignored**). Equivalent logic is available via `GET /dataset/las-ids` and `GET /dataset/client-las-ids`.
+---
+
+## Citation and research use
+
+When referencing this artifact, use the paper title and venue once published. The codebase supports **reproduction** of the described pipeline; **evaluation metrics** and **cohort definitions** belong in the paper and in tracked evaluation outputs, not in this file.
+
+---
 
 ## License
 
