@@ -326,7 +326,10 @@ class GenerateSummaryResponse(BaseModel):
     timings: SummaryTimings
     pipeline_metrics: SummaryPipelineMetrics
     summary: SummaryPayload
-    evidence: List[NarrativeEvidenceGroup] = Field(default_factory=list)
+    evidence: List[NarrativeEvidenceGroup] = Field(
+        default_factory=list,
+        description="Sentence-level citations; persisted as JSON to Turso clients.narrative_evidence_json when enabled.",
+    )
 
 
 class BatchGenerateSummaryRequest(BaseModel):

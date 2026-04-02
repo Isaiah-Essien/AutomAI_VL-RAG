@@ -32,6 +32,16 @@ def test_case_notes_schema_contains_deceased_flag_column() -> None:
     assert "lives_alone_flag INTEGER NULL" in SCHEMA_SQL
 
 
+def test_clients_schema_contains_narrative_evidence_json() -> None:
+    """Clients table stores API-shaped evidence (snippet + cited rows) as JSON text."""
+    assert "narrative_evidence_json" in SCHEMA_SQL
+
+
+def test_clients_schema_contains_living_status() -> None:
+    """Clients table stores API ``living_status`` (deceased | alive | unknown)."""
+    assert "living_status" in SCHEMA_SQL
+
+
 def test_taxonomy_schema_split_produces_create_statements() -> None:
     """Taxonomy DDL fragments must be CREATE-only (same semicolon rule as main schema)."""
     statements = [part.strip() for part in TAXONOMY_SCHEMA_SQL.split(";") if part.strip()]

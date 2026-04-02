@@ -50,6 +50,8 @@ CREATE INDEX IF NOT EXISTS idx_case_notes_las_id
 -- DNI lives in ``do_not_ignore_events_always_include_in_summary`` (see taxonomy_schema)
 
 -- Generated summaries (cloud Turso, upsert by las_id)
+-- living_status: API ClientLivingStatus — deceased | alive | unknown (from case-note deceased_flag)
+-- narrative_evidence_json: JSON array of {snippet, rows[{row_id, casenote_date, casenote_type, dni_type}]}
 CREATE TABLE IF NOT EXISTS clients (
     las_id INTEGER PRIMARY KEY,
     gender TEXT NULL,
@@ -57,9 +59,11 @@ CREATE TABLE IF NOT EXISTS clients (
     religion TEXT NULL,
     lsoa_code TEXT NULL,
     housing_provider TEXT NULL,
+    living_status TEXT NULL,
     narrative TEXT NOT NULL,
     narrative_cited TEXT NULL,
-    model_used TEXT NOT NULL
+    model_used TEXT NOT NULL,
+    narrative_evidence_json TEXT NOT NULL DEFAULT '[]'
 );
 """
 
@@ -112,6 +116,43 @@ def _ensure_clients_narrative_cited_column(conn: Any) -> None:
     conn.commit()
 
 
+def _ensure_clients_narrative_evidence_json_column(conn: Any) -> None:
+    """Add ``narrative_evidence_json`` for sentence-level citations (API ``evidence`` shape)."""
+    try:
+        rows = conn.execute("PRAGMA table_info(clients)").fetchall()
+    except Exception:
+        return
+    if not rows:
+        return
+    names = {str(r[1]) for r in rows}
+    if "narrative_evidence_json" in names:
+        return
+    conn.execute("ALTER TABLE clients ADD COLUMN narrative_evidence_json TEXT NULL")
+    conn.execute(
+        "UPDATE clients SET narrative_evidence_json = '[]' "
+        "WHERE narrative_evidence_json IS NULL"
+    )
+    conn.commit()
+
+
+def _ensure_clients_living_status_column(conn: Any) -> None:
+    """Add ``living_status`` (API ``alive`` / ``deceased`` / ``unknown``) for older DBs."""
+    try:
+        rows = conn.execute("PRAGMA table_info(clients)").fetchall()
+    except Exception:
+        return
+    if not rows:
+        return
+    names = {str(r[1]) for r in rows}
+    if "living_status" in names:
+        return
+    conn.execute("ALTER TABLE clients ADD COLUMN living_status TEXT NULL")
+    conn.execute(
+        "UPDATE clients SET living_status = 'unknown' WHERE living_status IS NULL"
+    )
+    conn.commit()
+
+
 def _migrate_legacy_dni_events_to_taxonomy(conn: Any) -> None:
     """
     Copy rows from legacy ``dni_events`` into ``do_not_ignore_events_always_include_in_summary``
@@ -157,6 +198,8 @@ def _init_schema(conn: Any) -> None:
     _migrate_legacy_dni_events_to_taxonomy(conn)
     _ensure_case_notes_optional_flag_columns(conn)
     _ensure_clients_narrative_cited_column(conn)
+    _ensure_clients_narrative_evidence_json_column(conn)
+    _ensure_clients_living_status_column(conn)
 
 
 def connect_turso(settings: Settings) -> TursoClient:
