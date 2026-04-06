@@ -145,6 +145,7 @@ class EvaluationSummaryGenerator:
             narrative_with_citations=narrative_with_citations,
             row_index=self._build_row_index(patient_rows),
             dni_row_map=self._build_dni_row_map(patient_evidence),
+            snippet_max_chars=batch.retriever_snippet_char_limit,
         )
         total_seconds = time.perf_counter() - total_start
 

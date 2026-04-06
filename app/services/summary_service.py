@@ -138,6 +138,7 @@ class SummaryService:
             narrative_with_citations=narrative_with_citations,
             row_index=row_index,
             dni_row_map=dni_row_map,
+            snippet_max_chars=self._settings.retriever.snippet_char_limit,
         )
 
         clean_narrative = strip_inline_citations(narrative_with_citations)
