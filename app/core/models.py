@@ -256,7 +256,11 @@ class NarrativeEvidenceGroup(BaseModel):
     """Sentence-aligned evidence with a short highlight snippet and nested rows."""
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    snippet: str = Field(..., min_length=1, description="Short highlight span from narrative.")
+    snippet: str = Field(
+        ...,
+        min_length=1,
+        description="Short citation-aligned phrase from the cited sentence (capped by retriever limit).",
+    )
     rows: List[NarrativeEvidenceRow] = Field(..., min_length=1)
 
     @field_validator("snippet")

@@ -1,0 +1,125 @@
+"""Token deny lists for narrative citation snippet boundaries."""
+
+from __future__ import annotations
+
+# Never start a chip on these, even when relaxed mode allows pronoun/article-led spans.
+# Prevents mid-phrase cuts like ``of falls one of which…``.
+SNIPPET_START_DENY_ALWAYS = frozenset(
+    {
+        "of",
+        "from",
+        "into",
+        "by",
+        "at",
+        "as",
+        "with",
+        "without",
+        "upon",
+        "onto",
+        "over",
+        "under",
+        "between",
+        "during",
+        "since",
+        "until",
+    }
+)
+
+# Spans should not look like mid-sentence fragments (e.g. "Her through floor").
+SNIPPET_START_DENY = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "to",
+        "for",
+        "and",
+        "or",
+        "but",
+        "her",
+        "his",
+        "their",
+        "she",
+        "he",
+        "they",
+        "we",
+        "it",
+        "i",
+        "me",
+        "my",
+        "our",
+        "your",
+    }
+)
+
+# Dangling end tokens: relatives ("which"), prepositions ("of"), subordinators ("because").
+SNIPPET_END_DENY = frozenset(
+    {
+        "and",
+        "or",
+        "but",
+        "nor",
+        "the",
+        "a",
+        "an",
+        "to",
+        "of",
+        "in",
+        "for",
+        "with",
+        "at",
+        "by",
+        "on",
+        "as",
+        "from",
+        "into",
+        "onto",
+        "upon",
+        "over",
+        "under",
+        "between",
+        "through",
+        "during",
+        "before",
+        "after",
+        "since",
+        "until",
+        "while",
+        "whereas",
+        "although",
+        "though",
+        "because",
+        "unless",
+        "whether",
+        "if",
+        "that",
+        "which",
+        "who",
+        "whom",
+        "whose",
+        "when",
+        "where",
+        "why",
+        "how",
+        "her",
+        "his",
+        "their",
+        "my",
+        "your",
+        "its",
+        "our",
+        "us",
+        "them",
+        "him",
+        "me",
+        # Verb form often dangling after ``which`` (e.g. ``which left hospital``).
+        "left",
+        # Gerunds / adjectives that usually need a following complement in prose.
+        "deferring",
+        "providing",
+        "relating",
+        "pending",
+        "informal",
+        "formal",
+    }
+)
