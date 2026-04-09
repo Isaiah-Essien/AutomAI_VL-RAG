@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 from functools import lru_cache
 from typing import Any, Generator
@@ -17,11 +18,14 @@ from app.db.taxonomy_constants import (
 from app.db.session import session_scope, try_sync
 from app.services.dni_catalog import DniCatalog
 from app.services.ingestion_service import IngestionService
+from app.integrations.langfuse_integration import build_langfuse_clients, parse_langfuse_prompt_identifier
 from app.services.llm_service import LlmService
 from app.services.summary_service import SummaryService
 from app.services.turso_repository import TursoRepository
 from app.utils.config import Settings, get_settings
 from app.utils.decryptor import ExcelDecryptor
+
+logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
@@ -144,8 +148,36 @@ def evidence_retriever_dep(
 
 
 @lru_cache(maxsize=1)
+def _langfuse_clients() -> tuple:
+    settings = _settings()
+    prompt_client, _observer = build_langfuse_clients(settings.langfuse)
+    lf = settings.langfuse
+    if lf is None:
+        logger.info(
+            "Langfuse not configured: long-term summary user prompts use in-repo RedcarPromptV1 only."
+        )
+    elif prompt_client is None:
+        logger.warning(
+            "Langfuse credentials are set but the prompt client failed to initialize; "
+            "summaries will use in-repo prompts until this is fixed."
+        )
+    else:
+        folder, title = parse_langfuse_prompt_identifier(lf.summary_prompt_name)
+        logger.info(
+            "Langfuse prompt client ready: remote prompt is the default for summaries "
+            "(folder=%s prompt_title=%s label=%s full_identifier=%s).",
+            folder or "(none)",
+            title or lf.summary_prompt_name,
+            lf.summary_prompt_label,
+            lf.summary_prompt_name,
+        )
+    return prompt_client, _observer
+
+
+@lru_cache(maxsize=1)
 def _llm_service() -> LlmService:
-    return LlmService(settings=_settings())
+    _, observer = _langfuse_clients()
+    return LlmService(settings=_settings(), generation_observer=observer)
 
 
 def llm_service_dep(settings: Settings = Depends(settings_dep)) -> LlmService:
@@ -160,10 +192,12 @@ def summary_service_dep(
     retriever: EvidenceRetriever = Depends(evidence_retriever_dep),
     llm: LlmService = Depends(llm_service_dep),
 ) -> SummaryService:
+    prompt_client, _ = _langfuse_clients()
     return SummaryService(
         ingestion=ingestion,
         retriever=retriever,
         llm=llm,
         turso_repo=repo,
         settings=settings,
+        langfuse_prompt_client=prompt_client,
     )

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from app.core.evidence_retriever import EvidenceRetriever
+from app.integrations.langfuse_integration import build_langfuse_clients
 from app.services.dni_catalog import DniCatalog
 from app.services.ingestion_service import IngestionService
 from app.services.llm_service import LlmService
@@ -81,13 +82,15 @@ class SummaryEvaluationRunner:
             snippet_char_limit=settings.retriever.snippet_char_limit,
             recent_context_rows=settings.retriever.recent_context_rows,
         )
-        llm = LlmService(settings=settings)
+        prompt_client, observer = build_langfuse_clients(settings.langfuse)
+        llm = LlmService(settings=settings, generation_observer=observer)
         return SummaryService(
             ingestion=ingestion,
             retriever=retriever,
             llm=llm,
             turso_repo=self._turso_repo,
             settings=settings,
+            langfuse_prompt_client=prompt_client,
         )
 
     def run_single(

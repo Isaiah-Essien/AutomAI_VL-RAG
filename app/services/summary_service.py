@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import time
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 from fastapi import HTTPException, status
+
+if TYPE_CHECKING:
+    from app.integrations.langfuse_integration import LangfusePromptClient
 
 from app.core.evidence_retriever import EvidenceRetriever
 from app.core.models import (
@@ -23,6 +26,7 @@ from app.services.case_note_upload_loader import CaseNoteUploadLoader
 from app.services.client_summary_persistence import persist_client_summary_if_enabled
 from app.services.ingestion_service import IngestionService
 from app.services.summary_prompt_windowing import SummaryPromptWindowingBuilder
+from app.services.summary_user_prompt_resolver import SummaryUserPromptResolver
 from app.services.llm_service import LlmService
 from app.services.summary_run_helpers import (
     build_pipeline_metrics,
@@ -54,12 +58,14 @@ class SummaryService:
         llm: LlmService,
         turso_repo: TursoRepository,
         settings: Settings,
+        langfuse_prompt_client: Optional["LangfusePromptClient"] = None,
     ) -> None:
         self._ingestion = ingestion
         self._retriever = retriever
         self._llm = llm
         self._repo = turso_repo
         self._settings = settings
+        self._prompt_resolver = SummaryUserPromptResolver(settings, langfuse_prompt_client)
 
     @staticmethod
     def _word_count(text: str) -> int:
@@ -106,8 +112,8 @@ class SummaryService:
         )
         chunks_used = prompt_chunks.chunks_used
 
-        prompt = RedcarPromptV1.build(
-            patient_evidence,
+        resolved_prompt = self._prompt_resolver.resolve(
+            patient_evidence=patient_evidence,
             chunk_texts=prompt_chunks.evidence_chunk_texts,
             raw_case_note_chunk_texts=prompt_chunks.raw_case_note_chunk_texts,
             data_profile=data_profile,
@@ -117,20 +123,41 @@ class SummaryService:
 
         llm_seconds_total = 0.0
 
+        trace_meta = {
+            "las_id": las_id,
+            "prompt_source": resolved_prompt.prompt_source,
+            "prompt_origin": resolved_prompt.origin,
+            "prompt_version": RedcarPromptV1.VERSION,
+            "langfuse_prompt_full_identifier": resolved_prompt.langfuse_full_identifier or None,
+            "langfuse_prompt_folder": resolved_prompt.langfuse_prompt_folder or None,
+            "langfuse_prompt_title": resolved_prompt.langfuse_prompt_title or None,
+            "langfuse_prompt_label": resolved_prompt.langfuse_prompt_label or None,
+        }
         t0 = time.perf_counter()
-        narrative_with_citations, model_used = self._llm.generate_text(prompt=prompt)
+        narrative_with_citations, model_used = self._llm.generate_text(
+            prompt=resolved_prompt.text,
+            trace_name="redcar_long_term_summary",
+            trace_metadata=trace_meta,
+            langfuse_managed_prompt=resolved_prompt.langfuse_managed_prompt,
+        )
         llm_seconds_total += (time.perf_counter() - t0)
 
         wc = self._word_count(narrative_with_citations)
         min_w, max_w = data_profile.min_words, data_profile.max_words
         if wc < min_w or wc > max_w:
             retry_prompt = (
-                prompt
+                resolved_prompt.text
                 + f"\n\nIMPORTANT: Your previous answer was {wc} words. "
                 f"Rewrite the narrative to be between {min_w} and {max_w} words while keeping the same facts and citations."
             )
             t1 = time.perf_counter()
-            narrative_with_citations, model_used = self._llm.generate_text(prompt=retry_prompt)
+            retry_meta = {**trace_meta, "attempt": "word_band_retry"}
+            narrative_with_citations, model_used = self._llm.generate_text(
+                prompt=retry_prompt,
+                trace_name="redcar_long_term_summary_retry",
+                trace_metadata=retry_meta,
+                langfuse_managed_prompt=resolved_prompt.langfuse_managed_prompt,
+            )
             llm_seconds_total += (time.perf_counter() - t1)
 
         dni_row_map = self._build_dni_row_map(patient_evidence)

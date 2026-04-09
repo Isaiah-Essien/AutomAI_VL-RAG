@@ -58,6 +58,26 @@ class WindowingSettings:
 
 
 @dataclass(frozen=True)
+class LangfuseSettings:
+    """
+    Langfuse observability and prompt management (optional).
+
+    Enabled when ``LANGFUSE_SECRET_KEY``, ``LANGFUSE_PUBLIC_KEY``, and
+    ``LANGFUSE_BASE_URL`` are all set.
+
+    ``summary_prompt_name`` is ``prompt_folder/prompt_title`` (text before the first
+    ``/`` is the Langfuse folder; the remainder is the prompt name), e.g.
+    ``redcar_dev_prompts/redcar-longterm-summary-v1``.
+    """
+
+    secret_key: str
+    public_key: str
+    host: str
+    summary_prompt_name: str
+    summary_prompt_label: str
+
+
+@dataclass(frozen=True)
 class TursoSettings:
     """
     Turso/libSQL connection settings.
@@ -102,6 +122,9 @@ class Settings:
 
     # Prepare-phase: calendar gap (days) between notes at or above this is called out in prompts
     summary_profile_long_gap_days: int
+
+    # Langfuse (optional): traces, token usage, remote prompt versions
+    langfuse: Optional[LangfuseSettings]
 
 
 def load_environment(dotenv_path: Optional[Path] = None) -> None:
@@ -152,6 +175,25 @@ def _optional_positive_int_or_none(name: str) -> Optional[int]:
         return None if n <= 0 else n
     except ValueError:
         return None
+
+
+def _langfuse_settings_from_env() -> Optional[LangfuseSettings]:
+    sk = (os.getenv("LANGFUSE_SECRET_KEY") or "").strip()
+    pk = (os.getenv("LANGFUSE_PUBLIC_KEY") or "").strip()
+    host = (os.getenv("LANGFUSE_BASE_URL") or "").strip().rstrip("/")
+    if not (sk and pk and host):
+        return None
+    name = (
+        os.getenv("LANGFUSE_SUMMARY_PROMPT_NAME") or "redcar_dev_prompts/redcar-longterm-summary-v1"
+    ).strip()
+    label = (os.getenv("LANGFUSE_PROMPT_LABEL") or "production").strip()
+    return LangfuseSettings(
+        secret_key=sk,
+        public_key=pk,
+        host=host,
+        summary_prompt_name=name,
+        summary_prompt_label=label,
+    )
 
 
 def _optional_bool(name: str, default: bool) -> bool:
@@ -228,6 +270,8 @@ def get_settings() -> Settings:
     if summary_profile_long_gap_days < 1:
         summary_profile_long_gap_days = 180
 
+    langfuse = _langfuse_settings_from_env()
+
     return Settings(
         redcar_xlsx_password=redcar_xlsx_password,
         ai_gateway_key=ai_gateway_key,
@@ -242,4 +286,5 @@ def get_settings() -> Settings:
         summary_batch_max_patients=summary_batch_max_patients,
         persist_client_summary_to_clients=persist_client_summary_to_clients,
         summary_profile_long_gap_days=summary_profile_long_gap_days,
+        langfuse=langfuse,
     )
