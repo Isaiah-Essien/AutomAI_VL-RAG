@@ -21,6 +21,8 @@ from app.core.narrative_snippet_token_deny import (
 from app.core.narrative_snippet_validators import (
     span_has_banned_relative_clause_fragment,
     span_has_incomplete_including_article,
+    span_starts_with_orphan_possessive,
+    token_is_orphan_possessive,
 )
 from app.core.stopwords import LABEL_STOPWORDS
 
@@ -45,6 +47,8 @@ def _normalize_token(token: str) -> str:
 def _is_informative_token(token: str) -> bool:
     t = _normalize_token(token)
     if not t:
+        return False
+    if token_is_orphan_possessive(token):
         return False
     if t in LABEL_STOPWORDS:
         return False
@@ -204,6 +208,8 @@ class NarrativeCitationSnippetDeriver:
 
     @staticmethod
     def _span_ok(span_tokens: List[str]) -> bool:
+        if span_starts_with_orphan_possessive(span_tokens):
+            return False
         if span_has_banned_relative_clause_fragment(span_tokens):
             return False
         if span_has_incomplete_including_article(span_tokens):

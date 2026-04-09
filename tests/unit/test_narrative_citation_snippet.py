@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from app.core.models import CaseNoteRow
 from app.core.narrative_citation_snippet import NarrativeCitationSnippetDeriver
 from app.core.narrative_evidence import build_grouped_narrative_evidence, strip_inline_citations
+from app.core.narrative_snippet_validators import token_is_orphan_possessive
 
 
 def test_strip_inline_citations_normalizes_punctuation_spacing() -> None:
@@ -23,6 +24,22 @@ def test_deriver_prefers_short_meaningful_ngram_not_full_sentence() -> None:
     assert out != text
     assert len(out.split()) <= 6
     assert "disabilit" in out.lower()
+
+
+def test_token_is_orphan_possessive_detects_bare_apostrophe_s() -> None:
+    assert token_is_orphan_possessive("'s")
+    assert token_is_orphan_possessive("\u2019s")
+    assert not token_is_orphan_possessive("John's")
+    assert not token_is_orphan_possessive("capacity")
+
+
+def test_deriver_skips_orphan_possessive_opening() -> None:
+    """Bare ``'s`` as its own token must not lead the snippet (LLM/segmentation artefact)."""
+    deriver = NarrativeCitationSnippetDeriver(max_chars=120)
+    text = "'s capacity to make decisions about his care was assessed."
+    out = deriver.derive(sentence_text=text, anchors={"capacity", "decisions", "care"})
+    assert not out.lower().startswith("'s")
+    assert "capacity" in out.lower() or "decisions" in out.lower() or "care" in out.lower()
 
 
 def test_deriver_prefers_anchor_aligned_span() -> None:
@@ -113,6 +130,24 @@ def _case_row(rid: int, details: str) -> CaseNoteRow:
         casenote_type="Home Visit",
         casenote_details=details,
     )
+
+
+def test_build_grouped_evidence_snippet_avoids_orphan_possessive() -> None:
+    narrative = (
+        "'s capacity to make decisions about finances was discussed [r825][r803]."
+    )
+    row_index = {
+        825: _case_row(825, "MCA assessment."),
+        803: _case_row(803, "Police contact noted."),
+    }
+    groups = build_grouped_narrative_evidence(
+        narrative_with_citations=narrative,
+        row_index=row_index,
+        dni_row_map={},
+        snippet_max_chars=280,
+    )
+    assert len(groups) == 1
+    assert not groups[0].snippet.lower().startswith("'s")
 
 
 def test_build_grouped_evidence_snippet_is_short_phrase() -> None:

@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 from openai import OpenAI
 
+from app.integrations.langfuse_integration import extract_openai_usage
 from app.utils.config import Settings
+
+if TYPE_CHECKING:
+    from app.integrations.langfuse_integration import LangfuseGenerationObserver
 
 logger = logging.getLogger(__name__)
 
@@ -21,12 +25,11 @@ class LlmService:
     - On timeout or request failure, retry the same prompt with fallback model
       using fallback timeout.
 
-    Note:
-    - "Continue from where it timed out" is not reliably possible without streaming
-      and persisting partial output. This implementation retries on fallback.
+    Optional ``generation_observer`` records completions to Langfuse (tokens + model).
     """
 
     settings: Settings
+    generation_observer: Optional["LangfuseGenerationObserver"] = None
 
     def __post_init__(self) -> None:
         primary_client = OpenAI(
@@ -48,6 +51,9 @@ class LlmService:
         prompt: str,
         system_message: Optional[str] = None,
         extra_headers: Optional[Dict[str, str]] = None,
+        trace_name: str = "generate_text",
+        trace_metadata: Optional[Dict[str, Any]] = None,
+        langfuse_managed_prompt: Optional[Any] = None,
     ) -> Tuple[str, str]:
         """
         Generate text with primary model and fallback on failure.
@@ -56,6 +62,10 @@ class LlmService:
             prompt: The prompt content.
             system_message: Optional system instructions.
             extra_headers: Optional gateway headers for routing/telemetry.
+            trace_name: Langfuse trace name (ignored when observability disabled).
+            trace_metadata: Optional metadata (e.g. las_id, prompt_source) for Langfuse.
+            langfuse_managed_prompt: Prompt object from Langfuse ``get_prompt`` when the user
+                message was compiled remotely; links the generation to prompt analytics.
 
         Returns:
             Tuple[str, str]: (generated_text, model_used)
@@ -75,7 +85,6 @@ class LlmService:
 
         primary_error: Exception | None = None
 
-        # Primary attempt
         try:
             resp = self._primary_client.chat.completions.create(
                 model=cfg.primary_model,
@@ -87,12 +96,20 @@ class LlmService:
             text = self._extract_text(resp)
             if not text:
                 raise RuntimeError("Primary model returned an empty response.")
+            self._maybe_record_observability(
+                model=cfg.primary_model,
+                messages=messages,
+                output_text=text,
+                response=resp,
+                trace_name=trace_name,
+                trace_metadata=trace_metadata,
+                langfuse_managed_prompt=langfuse_managed_prompt,
+            )
             return text, cfg.primary_model
         except Exception as exc:
             primary_error = exc
             logger.warning("Primary LLM call failed for model=%s: %s", cfg.primary_model, exc)
 
-        # Fallback attempt
         try:
             resp = self._fallback_client.chat.completions.create(
                 model=cfg.fallback_model,
@@ -104,12 +121,53 @@ class LlmService:
             text = self._extract_text(resp)
             if not text:
                 raise RuntimeError("Fallback model returned an empty response.")
+            meta = dict(trace_metadata or {})
+            meta["failover_from_primary"] = True
+            self._maybe_record_observability(
+                model=cfg.fallback_model,
+                messages=messages,
+                output_text=text,
+                response=resp,
+                trace_name=trace_name,
+                trace_metadata=meta,
+                langfuse_managed_prompt=langfuse_managed_prompt,
+            )
             return text, cfg.fallback_model
         except Exception as exc:
             logger.error("Fallback LLM call failed for model=%s: %s", cfg.fallback_model, exc)
             raise RuntimeError(
                 f"Both primary and fallback LLM calls failed. Primary error: {primary_error!r}. Fallback error: {exc!r}."
             ) from exc
+
+    def _maybe_record_observability(
+        self,
+        *,
+        model: str,
+        messages: list,
+        output_text: str,
+        response: Any,
+        trace_name: str,
+        trace_metadata: Optional[Dict[str, Any]],
+        langfuse_managed_prompt: Optional[Any] = None,
+    ) -> None:
+        obs = self.generation_observer
+        if obs is None:
+            return
+        pt, ct = extract_openai_usage(response)
+        obs.record_completion(
+            trace_name=trace_name,
+            model=model,
+            messages=messages,
+            output_text=output_text,
+            usage_prompt_tokens=pt,
+            usage_completion_tokens=ct,
+            metadata=trace_metadata,
+            model_parameters={
+                "temperature": self.settings.llm.temperature,
+                "max_tokens": self.settings.llm.max_output_tokens,
+            },
+            langfuse_managed_prompt=langfuse_managed_prompt,
+        )
 
     @staticmethod
     def _extract_text(response: Any) -> str:

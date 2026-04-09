@@ -6,6 +6,8 @@ from __future__ import annotations
 # Prevents mid-phrase cuts like ``of falls one of which…``.
 SNIPPET_START_DENY_ALWAYS = frozenset(
     {
+        "'s",
+        "\u2019s",
         "of",
         "from",
         "into",
