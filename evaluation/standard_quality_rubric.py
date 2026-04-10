@@ -14,7 +14,7 @@ RUBRIC_DIMENSIONS = (
     (
         "readability",
         "How clear, fluent, and easy to read is the prose? "
-        "Consider sentence structure, jargon, and flow for a UK social care reader.",
+        "Consider sentence structure, jargon, and flow for readers in African social care contexts.",
     ),
     (
         "understandability",
