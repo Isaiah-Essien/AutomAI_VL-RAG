@@ -8,6 +8,26 @@ import pytest
 from app.core.models import CaseNoteRow, Citation, EvidenceCategory, EvidenceItem, PatientEvidence, PatientDemographics, Sex
 
 
+@pytest.fixture
+def required_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Minimal env so ``get_settings()`` can load in unit tests."""
+    monkeypatch.setenv("REDCAR_XLSX_PASSWORD", "pw")
+    monkeypatch.setenv("AI_GATEWAY_KEY", "k")
+    monkeypatch.setenv("DNI_CSV_PATH", "./data/dni.csv")
+    monkeypatch.setenv("ADMIN_API_KEY", "admin")
+    monkeypatch.setenv("LLM_PRIMARY_MODEL", "m1")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "m2")
+    monkeypatch.setenv("LLM_TEMPERATURE", "0.2")
+    monkeypatch.setenv("LLM_MAX_OUTPUT_TOKENS", "350")
+    monkeypatch.setenv("LLM_PRIMARY_TIMEOUT_SECONDS", "50")
+    monkeypatch.setenv("LLM_FALLBACK_TIMEOUT_SECONDS", "60")
+    monkeypatch.setenv("RETRIEVER_MAX_ROWS_PER_DNI_EVENT", "2")
+    monkeypatch.setenv("RETRIEVER_SNIPPET_CHAR_LIMIT", "280")
+    monkeypatch.setenv("RETRIEVER_RECENT_CONTEXT_ROWS", "5")
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://example.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "tok")
+
+
 def _make_datetime(year: int, month: int, day: int) -> datetime:
     return datetime(year, month, day, 12, 0, 0, tzinfo=timezone.utc)
 

@@ -43,6 +43,7 @@ def _minimal_settings(turso: TursoSettings) -> Settings:
         summary_batch_max_patients=None,
         persist_client_summary_to_clients=True,
         summary_profile_long_gap_days=180,
+        langfuse_summary_prompt_required=False,
         langfuse=None,
     )
 

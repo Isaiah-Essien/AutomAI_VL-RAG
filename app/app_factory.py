@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api.deps import _excel_decryptor, _ingestion_service, _llm_service, _settings
+from app.api.deps import _excel_decryptor, _ingestion_service, _langfuse_clients, _llm_service, _settings
 from app.api.routers import router as app_router
 from app.db.session import session_scope, try_sync
 from app.utils.config import load_environment
@@ -79,6 +79,20 @@ async def lifespan(app: FastAPI):
     logger.info("Pre-initializing LLM client...")
     _llm_service()
     logger.info("LLM client ready")
+
+    if settings.langfuse_summary_prompt_required:
+        if settings.langfuse is None:
+            raise RuntimeError(
+                "LANGFUSE_SUMMARY_PROMPT_REQUIRED is true but Langfuse is not configured. "
+                "Set LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, and LANGFUSE_BASE_URL."
+            )
+        prompt_client, _ = _langfuse_clients()
+        if prompt_client is None:
+            raise RuntimeError(
+                "LANGFUSE_SUMMARY_PROMPT_REQUIRED is true but the Langfuse prompt client could not "
+                "be created. Install the langfuse package, verify credentials, and ensure the "
+                "prompt exists at LANGFUSE_SUMMARY_PROMPT_NAME."
+            )
 
     logger.info("Application startup complete")
     yield

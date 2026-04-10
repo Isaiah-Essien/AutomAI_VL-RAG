@@ -6,9 +6,9 @@ from app.integrations.langfuse_integration import parse_langfuse_prompt_identifi
 
 
 def test_parse_splits_folder_and_title_at_first_slash() -> None:
-    folder, title = parse_langfuse_prompt_identifier("redcar_dev_prompts/redcar-longterm-summary-v1")
-    assert folder == "redcar_dev_prompts"
-    assert title == "redcar-longterm-summary-v1"
+    folder, title = parse_langfuse_prompt_identifier("autom-ai-vectorless-rag/llm-prompt")
+    assert folder == "autom-ai-vectorless-rag"
+    assert title == "llm-prompt"
 
 
 def test_parse_no_slash_entire_string_is_title() -> None:

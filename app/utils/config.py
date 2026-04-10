@@ -67,7 +67,7 @@ class LangfuseSettings:
 
     ``summary_prompt_name`` is ``prompt_folder/prompt_title`` (text before the first
     ``/`` is the Langfuse folder; the remainder is the prompt name), e.g.
-    ``redcar_dev_prompts/redcar-longterm-summary-v1``.
+    ``autom-ai-vectorless-rag/llm-prompt``.
     """
 
     secret_key: str
@@ -122,6 +122,9 @@ class Settings:
 
     # Prepare-phase: calendar gap (days) between notes at or above this is called out in prompts
     summary_profile_long_gap_days: int
+
+    # When true, summary user prompts must compile from Langfuse (no in-repo fallback).
+    langfuse_summary_prompt_required: bool
 
     # Langfuse (optional): traces, token usage, remote prompt versions
     langfuse: Optional[LangfuseSettings]
@@ -184,7 +187,7 @@ def _langfuse_settings_from_env() -> Optional[LangfuseSettings]:
     if not (sk and pk and host):
         return None
     name = (
-        os.getenv("LANGFUSE_SUMMARY_PROMPT_NAME") or "redcar_dev_prompts/redcar-longterm-summary-v1"
+        os.getenv("LANGFUSE_SUMMARY_PROMPT_NAME") or "autom-ai-vectorless-rag/llm-prompt"
     ).strip()
     label = (os.getenv("LANGFUSE_PROMPT_LABEL") or "production").strip()
     return LangfuseSettings(
@@ -272,6 +275,8 @@ def get_settings() -> Settings:
 
     langfuse = _langfuse_settings_from_env()
 
+    langfuse_summary_prompt_required = _optional_bool("LANGFUSE_SUMMARY_PROMPT_REQUIRED", False)
+
     return Settings(
         redcar_xlsx_password=redcar_xlsx_password,
         ai_gateway_key=ai_gateway_key,
@@ -286,5 +291,6 @@ def get_settings() -> Settings:
         summary_batch_max_patients=summary_batch_max_patients,
         persist_client_summary_to_clients=persist_client_summary_to_clients,
         summary_profile_long_gap_days=summary_profile_long_gap_days,
+        langfuse_summary_prompt_required=langfuse_summary_prompt_required,
         langfuse=langfuse,
     )

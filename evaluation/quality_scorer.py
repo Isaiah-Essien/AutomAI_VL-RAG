@@ -45,7 +45,7 @@ def build_judge_user_prompt(
     """Build the user message for the quality judge."""
     dims = "\n".join(f"- {name}: {desc}" for name, desc in RUBRIC_DIMENSIONS)
     return f"""
-You are an expert evaluator of UK social care case-note summaries.
+You are an expert evaluator of social care case-note summaries for African contexts.
 
 Rubric version: {STANDARD_QUALITY_RUBRIC_VERSION}
 

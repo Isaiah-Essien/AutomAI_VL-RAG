@@ -47,7 +47,7 @@ Generated summary:
 
 Write one concise evaluation summary in plain English.
 You must explicitly comment on how the parameter choices appear to be affecting the output quality, style, stability, specificity, and citation behaviour.
-Assess factual grounding signals, clarity, coherence, person-centred tone, likely usefulness for a UK social worker, citation discipline, and any obvious risks or weaknesses.
+Assess factual grounding signals, clarity, coherence, person-centred tone, likely usefulness for social care practitioners in African contexts, citation discipline, and any obvious risks or weaknesses.
 Do not use bullet points.
 Do not restate the entire summary.
 Keep the evaluation to 90-140 words.

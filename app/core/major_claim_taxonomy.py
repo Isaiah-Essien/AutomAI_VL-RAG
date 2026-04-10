@@ -1,5 +1,5 @@
 """
-Major claim categories for long-term narrative summaries (UK social care).
+Major claim categories for long-term narrative summaries (social care, African contexts).
 
 Used to operationalise citation expectations in ``redcar_prompt_v1``: each category
 names a class of patient-specific factual assertions that should be citation-backed
@@ -53,12 +53,12 @@ class MajorClaimsCitationGuidance:
         (
             MajorClaimCategory.FORMAL_CARE_AND_SERVICES,
             "Formal care & services",
-            "care package, provider, visit frequency, reablement, district nursing, day services, CHC/DST.",
+            "care package, provider, visit frequency, home or facility visits, community nursing, day programmes, insurance or public-sector care routes when stated.",
         ),
         (
             MajorClaimCategory.EQUIPMENT_AND_ADAPTATIONS,
             "Equipment & adaptations",
-            "OT outcomes, major aids (hoist, rails, telecare) when stated.",
+            "OT outcomes, major aids (hoist, grab rails, assistive call devices) when stated.",
         ),
         (
             MajorClaimCategory.RISKS_AND_SAFEGUARDING,
@@ -68,7 +68,7 @@ class MajorClaimsCitationGuidance:
         (
             MajorClaimCategory.LEGAL_AND_FUNDING,
             "Legal & funding frameworks",
-            "DoLS, MHA, LPA, deputyship, funded nursing care, funding split when stated.",
+            "mental capacity or detention frameworks, mental health community treatment, guardianship, power of attorney, advance care refusals, funding split when stated.",
         ),
         (
             MajorClaimCategory.FAMILY_AND_INFORMAL_CARE,

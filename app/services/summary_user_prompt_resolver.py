@@ -7,6 +7,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, List, Optional
 
+from fastapi import HTTPException, status
+
 from app.core.models import PatientEvidence
 from app.core.summary_data_profile import SummaryDataProfile
 from app.core.summary_user_prompt_resolution import ResolvedSummaryUserPrompt
@@ -54,6 +56,8 @@ class SummaryUserPromptResolver:
         label = lf.summary_prompt_label if lf else ""
         folder, title = parse_langfuse_prompt_identifier(identifier)
 
+        required = self._settings.langfuse_summary_prompt_required
+
         if self._langfuse_prompt is not None:
             remote, managed_prompt = self._langfuse_prompt.compile_summary_user_prompt(variables)
             if remote:
@@ -75,6 +79,19 @@ class SummaryUserPromptResolver:
                     langfuse_prompt_label=label,
                     langfuse_managed_prompt=managed_prompt,
                 )
+            if required:
+                logger.error(
+                    "Langfuse summary prompt required but compile failed (folder=%s title=%s).",
+                    folder or "(none)",
+                    title or identifier,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=(
+                        "Summary prompt could not be loaded from Langfuse. "
+                        "Check LANGFUSE_SUMMARY_PROMPT_NAME, LANGFUSE_PROMPT_LABEL, and the prompt body in Langfuse."
+                    ),
+                )
             logger.warning(
                 "Summary user prompt: falling back to in-repo RedcarPromptV1 because Langfuse "
                 "compile failed or returned a non-text prompt. Expected remote: folder=%s "
@@ -92,6 +109,19 @@ class SummaryUserPromptResolver:
                 langfuse_prompt_folder=folder,
                 langfuse_prompt_title=title or identifier,
                 langfuse_prompt_label=label,
+            )
+
+        if required:
+            logger.error(
+                "LANGFUSE_SUMMARY_PROMPT_REQUIRED is true but Langfuse prompt client is unavailable.",
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Summary prompt must be served from Langfuse (LANGFUSE_SUMMARY_PROMPT_REQUIRED). "
+                    "Set LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_BASE_URL, install langfuse, "
+                    "or set LANGFUSE_SUMMARY_PROMPT_REQUIRED=false for local in-repo prompts."
+                ),
             )
 
         logger.info(

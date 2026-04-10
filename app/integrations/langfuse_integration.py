@@ -19,8 +19,8 @@ def parse_langfuse_prompt_identifier(full_name: str) -> tuple[str, str]:
     Split a Langfuse prompt path into (folder, prompt_title).
 
     ``LANGFUSE_SUMMARY_PROMPT_NAME`` uses ``folder/prompt_title`` (first ``/`` only):
-    e.g. ``redcar_dev_prompts/redcar-longterm-summary-v1`` →
-    (``redcar_dev_prompts``, ``redcar-longterm-summary-v1``). If there is no ``/``,
+    e.g. ``autom-ai-vectorless-rag/llm-prompt`` →
+    (``autom-ai-vectorless-rag``, ``llm-prompt``). If there is no ``/``,
     folder is empty and the whole string is the prompt title.
     """
     name = (full_name or "").strip()
@@ -46,7 +46,7 @@ class LangfusePromptClient:
     Fetches versioned text prompts from Langfuse and compiles template variables.
 
     ``summary_prompt_name`` is the Langfuse prompt id (may include a path prefix, e.g.
-    ``redcar_dev_prompts/redcar-longterm-summary-v1``). The prompt body must match
+    ``autom-ai-vectorless-rag/llm-prompt``). The prompt body must match
     ``app.prompts.redcar_prompt_v1.langfuse_summary_user_prompt_text()``
     (see ``app/prompts/reference/langfuse_summary_user_prompt.txt``).
 
