@@ -43,9 +43,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             content={"detail": "Invalid las_id. Provide a positive integer."},
         )
 
+    # Sanitize errors: ctx values may contain non-serializable objects (e.g. ValueError)
+    safe_errors = [
+        {k: (str(v) if k == "ctx" else v) for k, v in err.items()}
+        for err in errors
+    ]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": errors},
+        content={"detail": safe_errors},
     )
 
 

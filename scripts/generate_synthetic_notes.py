@@ -33,8 +33,8 @@ import pandas as pd
 # Configuration
 # ---------------------------------------------------------------------------
 
-NUM_PATIENTS: int = 8
-RANDOM_SEED: int = 42
+NUM_PATIENTS: int = 10
+RANDOM_SEED: int = 99
 OUTPUT_DIR: Path = Path(__file__).resolve().parent.parent / "data"
 
 SETTING_LABEL: str = "Fictional East African Region – Lake Kivu District"
@@ -113,14 +113,14 @@ SOCIAL_CONTEXTS: list[str] = [
     "relies on smallholder farming for household income",
     "primary carer for three young children",
     "transportation to clinic is a challenge during the rainy season",
-    "receives occasional remittances from a sibling working in Nairobi",
+    "receives occasional remittances from a sibling working in the regional capital",
     "enrolled in a community-based microfinance cooperative",
     "shares a two-room dwelling with an extended family of seven",
     "food insecurity was noted; household reported skipping meals on several days last week",
     "regular attendance at the local community health worker outreach sessions",
     "has strong family support from spouse and adult children",
     "disclosed difficulty affording monthly medications",
-    "primary language is Kinyarwanda; interpreter present during consultation",
+    "primary language is local dialect; interpreter present during consultation",
 ]
 
 IMPROVEMENT_PHRASES: list[str] = [
@@ -154,6 +154,46 @@ LOCAL_TERMS: dict[str, str] = {
     "medicine":  "dawa",
 }
 
+ETHNICITIES: list[str] = [
+    "Rwandan",
+    "Congolese",
+    "Burundian",
+    "Ugandan",
+    "Tanzanian",
+    "Other East African",
+]
+
+RELIGIONS: list[str] = [
+    "Christian (Catholic)",
+    "Christian (Protestant)",
+    "Muslim",
+    "Adventist",
+    "Traditional / Animist",
+    "None stated",
+]
+
+LSOA_CODES: list[str] = [
+    "LK-001", "LK-002", "LK-003", "LK-004", "LK-005",
+    "LK-006", "LK-007", "LK-008", "LK-009", "LK-010",
+]
+
+HOUSING_PROVIDERS: list[str] = [
+    "Self-owned homestead",
+    "Family compound",
+    "Rented rural dwelling",
+    "Refugee settlement housing",
+    "NGO-supported shelter",
+    None,
+]
+
+TEAMS: list[str] = [
+    "Community Health Team",
+    "Outpatient Team",
+    "Inpatient Ward Team",
+    "Social Work Team",
+    "TB Programme Team",
+]
+
 
 # ---------------------------------------------------------------------------
 # Data models
@@ -170,6 +210,13 @@ class Patient:
     end_date: datetime
     deceased: bool = False
     deceased_note_index: Optional[int] = None
+    ethnicity: Optional[str] = None
+    religion: Optional[str] = None
+    lsoa_code: Optional[str] = None
+    housing_provider: Optional[str] = None
+    considered_disabled: Optional[bool] = None
+    lives_alone: Optional[bool] = None
+    created_by_team: Optional[str] = None
 
 
 @dataclass
@@ -185,6 +232,13 @@ class NoteRecord:
     sex: str
     age_years_at_note: Optional[int]
     language_of_note: str
+    ethnicity: Optional[str] = None
+    religion: Optional[str] = None
+    lsoa_code: Optional[str] = None
+    housing_provider: Optional[str] = None
+    considered_disabled: Optional[bool] = None
+    lives_alone: Optional[bool] = None
+    created_by_team: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +266,9 @@ def generate_patient(index: int, rng: random.Random) -> Patient:
 
     deceased = rng.random() < 0.20  # ~20 % of patients die during the window
 
+    disability_conditions = {"epilepsy", "chronic kidney disease", "heart failure", "sickle cell disease"}
+    considered_disabled = any(c in disability_conditions for c in conditions) or rng.random() < 0.15
+
     return Patient(
         patient_id=patient_id,
         sex=sex,
@@ -221,6 +278,13 @@ def generate_patient(index: int, rng: random.Random) -> Patient:
         start_date=start_date,
         end_date=end_date,
         deceased=deceased,
+        ethnicity=rng.choice(ETHNICITIES),
+        religion=rng.choice(RELIGIONS),
+        lsoa_code=rng.choice(LSOA_CODES),
+        housing_provider=rng.choice(HOUSING_PROVIDERS),
+        considered_disabled=considered_disabled,
+        lives_alone=rng.random() < 0.20,
+        created_by_team=rng.choice(TEAMS),
     )
 
 
@@ -454,6 +518,13 @@ def generate_notes_for_patient(
             sex=patient.sex,
             age_years_at_note=age_at_note,
             language_of_note="en",
+            ethnicity=patient.ethnicity,
+            religion=patient.religion,
+            lsoa_code=patient.lsoa_code,
+            housing_provider=patient.housing_provider,
+            considered_disabled=patient.considered_disabled,
+            lives_alone=patient.lives_alone,
+            created_by_team=patient.created_by_team,
         ))
         note_id_counter[0] += 1
 
@@ -465,11 +536,10 @@ def generate_notes_for_patient(
 # ---------------------------------------------------------------------------
 
 REQUIRED_COLUMNS: list[str] = [
-    "note_id",
-    "patient_id",
-    "note_datetime",
-    "note_category",
-    "note_body",
+    "LAS ID",
+    "CASENOTE DATE",
+    "CASENOTE TYPE",
+    "CASENOTE DETAILS",
 ]
 
 VALID_CATEGORIES: set[str] = set(NOTE_CATEGORIES)
@@ -486,55 +556,43 @@ def validate_dataset(df: pd.DataFrame) -> None:
     for col in REQUIRED_COLUMNS:
         assert col in df.columns, f"Missing required column: {col}"
 
-    # note_id uniqueness and sequential integrity
-    assert df["note_id"].is_unique, "note_id values are not unique"
-    expected_ids = list(range(df["note_id"].min(), df["note_id"].min() + len(df)))
-    assert list(df["note_id"].sort_values()) == expected_ids, \
-        "note_id is not a contiguous sequential range"
+    # LAS ID is positive integer
+    assert (df["LAS ID"] > 0).all(), "LAS ID must be a positive integer"
 
     # No nulls in required fields
     for col in REQUIRED_COLUMNS:
         assert df[col].notna().all(), f"Null values found in required column: {col}"
 
-    # note_body is non-empty
-    assert (df["note_body"].str.strip().str.len() > 0).all(), \
-        "Empty note_body found"
+    # CASENOTE DETAILS is non-empty
+    assert (df["CASENOTE DETAILS"].str.strip().str.len() > 0).all(), \
+        "Empty CASENOTE DETAILS found"
 
-    # note_category values
-    invalid_cats = set(df["note_category"].unique()) - VALID_CATEGORIES
-    assert not invalid_cats, f"Invalid note_category values: {invalid_cats}"
+    # CASENOTE TYPE values
+    invalid_cats = set(df["CASENOTE TYPE"].unique()) - VALID_CATEGORIES
+    assert not invalid_cats, f"Invalid CASENOTE TYPE values: {invalid_cats}"
 
-    # patient_id format
-    assert df["patient_id"].str.match(r"^P\d{5}$").all(), \
-        "patient_id does not match expected format P#####"
-
-    # note_datetime is parseable and ordered per patient
-    df["note_datetime"] = pd.to_datetime(df["note_datetime"])
-    for pid, grp in df.groupby("patient_id"):
-        assert grp["note_datetime"].is_monotonic_increasing, \
-            f"note_datetime not monotonically increasing for patient {pid}"
+    # CASENOTE DATE is parseable and ordered per patient
+    df["CASENOTE DATE"] = pd.to_datetime(df["CASENOTE DATE"])
+    for las_id, grp in df.groupby("LAS ID"):
+        assert grp["CASENOTE DATE"].is_monotonic_increasing, \
+            f"CASENOTE DATE not monotonically increasing for LAS ID {las_id}"
 
     # Optional column checks
-    if "sex" in df.columns:
-        invalid_sex = set(df["sex"].dropna().unique()) - VALID_SEXES
-        assert not invalid_sex, f"Invalid sex values: {invalid_sex}"
+    if "GENDER" in df.columns:
+        invalid_sex = set(df["GENDER"].dropna().unique()) - VALID_SEXES
+        assert not invalid_sex, f"Invalid GENDER values: {invalid_sex}"
 
-    if "age_years_at_note" in df.columns:
-        ages = df["age_years_at_note"].dropna()
-        assert (ages >= 0).all() and (ages <= 130).all(), \
-            "age_years_at_note out of plausible range [0, 130]"
-
-    if "deceased_structured" in df.columns:
+    if "DECEASED FLAG" in df.columns:
         valid_deceased = {True, False, None}
-        actual = set(df["deceased_structured"].unique())
+        actual = set(df["DECEASED FLAG"].unique())
         invalid_deceased = actual - valid_deceased
         assert not invalid_deceased, \
-            f"deceased_structured contains unexpected values: {invalid_deceased}"
+            f"DECEASED FLAG contains unexpected values: {invalid_deceased}"
 
     print(
         f"  [validation] PASSED — {len(df):,} rows, "
-        f"{df['patient_id'].nunique()} patients, "
-        f"note_id range [{df['note_id'].min()} – {df['note_id'].max()}]"
+        f"{df['LAS ID'].nunique()} patients, "
+        f"LAS IDs: {sorted(df['LAS ID'].unique().tolist())}"
     )
 
 
@@ -549,9 +607,9 @@ def write_readme(
     seed: int,
 ) -> None:
     """Write a plain-text README summarising the synthetic dataset."""
-    date_min = pd.to_datetime(df["note_datetime"]).min().strftime("%Y-%m-%d")
-    date_max = pd.to_datetime(df["note_datetime"]).max().strftime("%Y-%m-%d")
-    category_counts = df["note_category"].value_counts().to_dict()
+    date_min = pd.to_datetime(df["CASENOTE DATE"]).min().strftime("%Y-%m-%d")
+    date_max = pd.to_datetime(df["CASENOTE DATE"]).max().strftime("%Y-%m-%d")
+    category_counts = df["CASENOTE TYPE"].value_counts().to_dict()
     cat_lines = "\n".join(
         f"    {k:<25} {v:>5}" for k, v in sorted(category_counts.items())
     )
@@ -587,17 +645,19 @@ def write_readme(
 
     SCHEMA
     ------
-    note_id               — Globally unique sequential integer
-    patient_id            — Format P##### (e.g. P00001)
-    note_datetime         — ISO 8601 datetime (UTC-naive)
-    note_category         — One of: {', '.join(NOTE_CATEGORIES)}
-    note_body             — Free-text clinical note content
-    recorded_by_role      — nurse | physician | social_worker
-    facility_label        — Fictional facility name
-    deceased_structured   — True if note records patient death; null otherwise
-    sex                   — male | female | other | unknown
-    age_years_at_note     — Patient age (years) at time of note
-    language_of_note      — Language code (en = English)
+    LAS ID                — Positive integer patient identifier
+    CASENOTE DATE         — ISO 8601 datetime (UTC-naive)
+    CASENOTE TYPE         — One of: {', '.join(NOTE_CATEGORIES)}
+    CASENOTE DETAILS      — Free-text clinical note content
+    GENDER                — male | female | other | unknown
+    DECEASED FLAG         — True if note records patient death; null otherwise
+    ETHNICITY             — Patient ethnic background
+    RELIGION              — Patient religion
+    LSOA CODE             — Area code (fictional Lake Kivu district codes)
+    HOUSING PROVIDER      — Housing arrangement; null if not recorded
+    CONSIDERED DISABLED   — True if patient has a disability; null otherwise
+    LIVES ALONE FLAG      — True if patient lives alone; null otherwise
+    CREATED BY TEAM       — Clinical team responsible for the note
 
     INTENDED USE
     ------------
@@ -622,25 +682,27 @@ def write_readme(
 # ---------------------------------------------------------------------------
 
 def build_dataframe(records: list[NoteRecord]) -> pd.DataFrame:
-    """Convert NoteRecord instances to a sorted, typed pandas DataFrame."""
+    """Convert NoteRecord instances to a sorted DataFrame using API-expected column names."""
     rows = [
         {
-            "note_id":              r.note_id,
-            "patient_id":           r.patient_id,
-            "note_datetime":        r.note_datetime.strftime("%Y-%m-%dT%H:%M:%S"),
-            "note_category":        r.note_category,
-            "note_body":            r.note_body,
-            "recorded_by_role":     r.recorded_by_role,
-            "facility_label":       r.facility_label,
-            "deceased_structured":  r.deceased_structured,
-            "sex":                  r.sex,
-            "age_years_at_note":    r.age_years_at_note,
-            "language_of_note":     r.language_of_note,
+            "LAS ID":               int(r.patient_id.lstrip("P").lstrip("0") or "0"),
+            "CASENOTE DATE":        r.note_datetime.strftime("%Y-%m-%dT%H:%M:%S"),
+            "CASENOTE TYPE":        r.note_category,
+            "CASENOTE DETAILS":     r.note_body,
+            "GENDER":               r.sex,
+            "DECEASED FLAG":        r.deceased_structured,
+            "ETHNICITY":            r.ethnicity,
+            "RELIGION":             r.religion,
+            "LSOA CODE":            r.lsoa_code,
+            "HOUSING PROVIDER":     r.housing_provider,
+            "CONSIDERED DISABLED":  r.considered_disabled,
+            "LIVES ALONE FLAG":     r.lives_alone,
+            "CREATED BY TEAM":      r.created_by_team,
         }
         for r in records
     ]
     df = pd.DataFrame(rows)
-    df = df.sort_values(["patient_id", "note_datetime"]).reset_index(drop=True)
+    df = df.sort_values(["LAS ID", "CASENOTE DATE"]).reset_index(drop=True)
     return df
 
 
