@@ -1,0 +1,72 @@
+\section{Introduction}
+
+\subsection{Operational load from longitudinal clinical records}
+
+Electronic health records (EHRs) make longitudinal data available for handover, audit, and decision support, but they also produce sequences of notes and structured entries that are too long to read exhaustively on every occasion. The first problem is operational: clinicians cannot sustain open-ended hours reviewing or auditing every line in a multi-year record while meeting clinical throughput. Time-and-motion studies in ambulatory practice show that physicians devote a large fraction of the working day to EHR and desk work, in some configurations rivalling time in direct patient care~\cite{sinsky2016allocation}.
+
+\nolinenumbers
+\vspace{0.5\baselineskip}
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=14pt,
+    width=0.9\columnwidth,
+    height=3.8cm,
+    ylabel={\% of office-day time},
+    symbolic x coords={Face-to-face,EHR/desk,Other},
+    xtick=data,
+    ymin=0,
+    ymax=55,
+    ytick={0,10,...,50},
+    enlarge y limits={upper=0.38},
+    clip=false,
+    nodes near coords,
+    nodes near coords style={
+        font=\scriptsize,
+        /pgf/number format/fixed,
+        /pgf/number format/precision=1,
+        inner sep=0.5pt,
+    },
+    every node near coord/.append style={anchor=south, yshift=1.5pt},
+    enlarge x limits=0.22,
+    tick label style={font=\small},
+    label style={font=\small},
+]
+\addplot[fill=gray!70, draw=black] coordinates {
+    (Face-to-face,27.0)
+    (EHR/desk,49.2)
+    (Other,23.8)
+};
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{Office-day time allocation (\%) reported by Sinsky \emph{et al.}\ (time-and-motion study, 57 physicians, four ambulatory specialties). During clinic hours, mean time was 27.0\% direct face-to-face clinical care, 49.2\% EHR and desk work, and 23.8\% other activities (computed remainder to 100\%)~\protect\cite{sinsky2016allocation}.}
+\label{fig:physician-time}
+\end{minipage}
+\vspace{0.5\baselineskip}
+\linenumbers
+
+Figure~\ref{fig:physician-time} summarizes a representative split from that work (face-to-face clinical time versus EHR and desk work versus other activities) to make the scale of the documentation burden visually explicit. The same structural pressure appears across health systems. In African public-health contexts, moreover, workforce shortages and uneven digital maturity amplify the need for assistive summarization tools that do not assume abundant compute staff or proprietary vector infrastructure~\cite{hu2025nlpafrica}.
+
+\subsection{Hallucination and omission in generative summarization}
+
+The second problem is safety-critical. When LLMs summarize or generate clinical prose, outputs may include statements not supported by the longitudinal record (\emph{hallucination}) or omit clinically salient events (\emph{omission}). Adapted systems have been rated comparable or preferable to expert-written summaries on several clinical summarization tasks~\cite{vanveen2024clinical}, yet those studies still document fabrication and omission with potential harm. Controlled evaluations of GPT-class systems on primary-care documentation report non-negligible hallucination and omission rates even under careful prompting~\cite{asgari2025framework}. Broader audits of foundation models find that medical hallucinations often reflect reasoning and temporal failures rather than mere knowledge gaps, that retrieval-augmented generation (RAG) can conflict with parametric knowledge, and that clinicians overwhelmingly report unsafe model behaviour in routine use~\cite{kim2025medical}. For longitudinal summarization, the requirement is \emph{grounding}: each assertion should map to explicit evidence in the record, and important events should not disappear silently.
+
+\subsection{Evaluation practice and the role of lexical metrics}
+
+Evaluating grounding and coverage together remains difficult. Bilingual Evaluation Understudy (BLEU) and Recall-Oriented Understudy for Gisting Evaluation (ROUGE) scores, among other n-gram overlap metrics, correlate poorly with clinician judgments on hospital-course summaries and can reward copying over understanding~\cite{adams2023meta}. Reviews of LLM evaluation for medical summarization stress the cost of expert review and the need for scalable rubrics and model-based judges that still align with clinical criteria~\cite{croxford2024evaluation}. Recent surveys likewise catalogue truthfulness and explainability gaps for clinical LLMs and point to hybrid, auditable pipelines as a practical direction~\cite{aljohani2025trust}. Systems intended for practice therefore need architectures that support provenance and evaluation protocols that measure credibility, readability, and citation behaviour rather than n-gram overlap alone.
+
+\subsection{Retrieval-centric grounding and remaining gaps}
+
+Dense embedding retrieval now dominates clinical RAG. However, ablations on real EHR corpora show that ranking quality swings with model choice, pooling, query wording, and site, including cases where a compact general-domain encoder outperforms medical-specialized alternatives~\cite{myers2024lessons}. Systematic reviews of healthcare RAG catalogue architectures from naive to modular setups and repeatedly flag retrieval noise, latency, and limited explainability under deployment constraints~\cite{neha2025rag}. In addition, recent longitudinal studies show that long context windows and standard RAG variants do not reliably repair temporal reasoning over structured and unstructured EHR data~\cite{kruse2025temporal}. Consequently, when auditability and predictable maintenance matter more than latent similarity search, alternatives that reduce dependence on vector indexes deserve attention, especially where African-site EHR schemas and resource limits differ from large academic medical centres.
+
+\subsection{Contributions}
+
+The contributions of this work are as follows:
+\begin{itemize}
+    \item A vector-free retrieval architecture for longitudinal case-note summarization in which salience is computed deterministically from the authentic record (taxonomies, rules, safeguarding signals, structured flags, and recency-aware windows), so that no new clinical facts enter the context through a learned retriever.
+    \item A coverage-aware generation stack combining a longitudinal data profile, budgeted windowing over structured and narrative evidence, LLM synthesis with at most one length rewrite, and sentence-to-row grouped citations that support audit and post-hoc verification.
+    \item A three-stage validation protocol (automated grounding checks, batch LLM-judge scoring on readability and factual credibility, and independent clinician review on the same rubric dimensions), including evidence that performance is stable under personal-information redaction.
+\end{itemize}
+The pipeline is further structured so that catalogue-driven rules and taxonomies can be retargeted to local African EHR layouts or adapted globally without standing up a managed embedding index, which lowers the barrier where dense retrieval is costly or operationally fragile. The remainder of the manuscript reviews related work, formalizes the method, reports experiments, and discusses limitations and ethics.

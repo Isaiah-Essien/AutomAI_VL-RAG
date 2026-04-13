@@ -1,0 +1,17 @@
+\section{Method}
+
+\subsection{Overview}
+
+The pipeline comprises ingestion of case-note rows, deterministic evidence construction, coverage-aware profiling, prompt windowing, single-pass generation with optional one rewrite within a word band, and post-processing that builds grouped narrative evidence (sentence-to-row citations) for the client-facing narrative.
+
+\subsection{Deterministic salience and retrieval}
+
+Evidence is built from tabular case-note fields without embedding retrieval. Salience combines taxonomy-driven terms (e.g.\ care-summary and safeguarding constructs), explicit flags, and recency-oriented windowing policies so that selected spans are always attributable to concrete rows in the store.
+
+\subsection{Profiling and windowing}
+
+A summary data profile summarises timeline coverage and sets dynamic word targets. Windowing allocates structured and raw note chunks under character budgets so the prompt respects model limits while preserving priority content order.
+
+\subsection{Grounding and citations}
+
+The generator is instructed to stay within supplied evidence; alignment maps sentences to supporting rows, producing grouped citations suitable for audit and downstream review.
