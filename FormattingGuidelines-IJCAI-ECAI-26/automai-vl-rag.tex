@@ -1,0 +1,63 @@
+%%%% automai-vl-rag.tex — Deep Learning Indaba 2026 paper (IJCAI--ECAI 26 style)
+%%%% Build from this directory: pdflatex automai-vl-rag && bibtex automai-vl-rag && pdflatex automai-vl-rag && pdflatex automai-vl-rag
+%%%% (or: latexmk -pdf automai-vl-rag.tex)
+%%%% Reference copy of official instructions: ijcai26.tex (do not delete).
+
+\typeout{AutoMAI VL-RAG / DLI 2026 paper (IJCAI--ECAI 26 style)}
+
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+
+\usepackage{ijcai26}
+\usepackage{times}
+\usepackage{soul}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage[switch]{lineno}
+
+% Comment out for camera-ready (see ijcai26.tex).
+\linenumbers
+
+\urlstyle{same}
+
+\newtheorem{example}{Example}
+\newtheorem{theorem}{Theorem}
+
+% Required by IJCAI template; do not put title or authors here.
+\pdfinfo{
+/TemplateVersion (IJCAI.2026.0)
+}
+
+\title{Vector-Free Retrieval for Grounded Longitudinal Large Language Model Generation:\\A Deterministic Salience Pipeline for High-Stakes Summarization of Clinical Data}
+
+% Double-blind: \author{...} cannot be empty (LaTeX \maketitle). Replace with full author block after acceptance.
+\author{Anonymous authors}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/abstract}
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/method}
+\input{sections/experiments}
+\input{sections/limitations_ethics}
+\input{sections/conclusion}
+
+\bibliographystyle{named}
+\bibliography{automai-vl-rag}
+
+\end{document}

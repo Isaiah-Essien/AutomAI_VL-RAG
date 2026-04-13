@@ -107,6 +107,17 @@ Thumbs.db
 .sublime-project
 .sublime-workspace
 
+# LaTeX (IJCAI / automai-vl-rag.tex in FormattingGuidelines-IJCAI-ECAI-26)
+FormattingGuidelines-IJCAI-ECAI-26/*.aux
+FormattingGuidelines-IJCAI-ECAI-26/*.bbl
+FormattingGuidelines-IJCAI-ECAI-26/*.blg
+FormattingGuidelines-IJCAI-ECAI-26/*.out
+FormattingGuidelines-IJCAI-ECAI-26/*.synctex.gz
+FormattingGuidelines-IJCAI-ECAI-26/*.fdb_latexmk
+FormattingGuidelines-IJCAI-ECAI-26/*.fls
+FormattingGuidelines-IJCAI-ECAI-26/*.toc
+FormattingGuidelines-IJCAI-ECAI-26/*.pdf*
+
 # Logs and temp
 *.log
 logs/
