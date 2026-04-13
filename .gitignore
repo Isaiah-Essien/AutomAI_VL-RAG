@@ -1,6 +1,6 @@
 # Archives
 *.zip
-
+.cursor/
 
 # Local datasets, Turso replica files, taxonomy CSVs, imports (entire tree not pushed)
 data/

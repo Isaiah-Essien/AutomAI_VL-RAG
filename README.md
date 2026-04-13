@@ -1,4 +1,4 @@
-# Vector-Free Retrieval for Grounded Longitudinal Large Language Model Generation: A Deterministic Salience Pipeline for High-Stakes Summarization of Clinical Data (Research Codebase)
+# AutomAI-Vectorless RAG for Deterministic Grounded Longitudinal Summarization
 
 Research implementation for **grounded longitudinal summarization** of clinical case-note histories using **deterministic, vector-free retrieval** and **large language model** generation. The system targets **high-stakes** settings where **hallucination** (unsupported claims) and **misses** (omitted salient events) must be controlled, and where **auditability** matters more than opaque semantic similarity search.
 
