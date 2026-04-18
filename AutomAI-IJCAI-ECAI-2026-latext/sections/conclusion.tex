@@ -1,0 +1,9 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+In sum, this work addressed grounding, omission risk, and auditability by replacing dense retrieval with deterministic, catalogue-driven salience, row-validated citations, and a coverage-aware generator with bounded repair.
+Empirically, the study combines automated identifier checks, batch LLM-judge rubrics (four dimensions, ten cohort slots), clinician review, pipeline timings, and a contrast with open embedding-RAG stacks on retrieval-phase cost.
+
+The pipeline is intentionally \emph{adaptable}: taxonomies, window budgets, and profiling thresholds are configuration-level inputs, and the public code artifact documents how to retarget catalogues to new sites without standing up a vector index---a practical path where embedding services are costly or brittle~\cite{hu2025nlpafrica}.
+Remaining work lies in prospective outcome evidence, multilingual and low-resource chart types, and sustained governance of catalogues and monitoring under real deployment load.
+Code, evaluation harness, and supplementary tables are linked in \ref{sec:appendix-repo} (multi-model matrix and human review for Section~\ref{sec:experiments}).

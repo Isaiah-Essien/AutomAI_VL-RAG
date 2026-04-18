@@ -1,0 +1,24 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Limitations}
+
+\textbf{Rules and catalogues.} Deterministic salience is only as complete as the knowledge bases and flags that drive it.
+Taxonomy drift, new drug names, or site-specific free-text quirks can still produce false negatives on catalogue hits; rare chart layouts may not match string-based tests even when a clinician would notice the concept.
+Maintenance is therefore an operational commitment, not a one-time import.
+
+\textbf{Judge and metrics.} The LLM judge aligns with reader-centred rubrics discussed in recent medical summarisation evaluation surveys~\cite{croxford2024evaluation}, but it remains a model-based proxy.
+Disagreement with clinicians on borderline cases is expected; the rubric cannot certify clinical appropriateness for a treatment decision.
+Likewise, variation on readability or credibility axes does not, by itself, demonstrate improved outcomes; it shows how the artefact scores on stated textual criteria under the cohort conditions described in Section~\ref{sec:experiments}.
+
+\textbf{Scope of cohort and language.} The partner network supplies structured longitudinal charts that are predominantly English; results may not transfer to other languages, paediatric specialities, or settings with sparser digitisation.
+
+\subsection{Ethical considerations}
+
+\textbf{Governance.} Real-patient deployment requires consent frameworks, role-based access, purpose limitation, and audit trails that go beyond algorithmic grounding.
+The pipeline makes omissions easier to reason about than a black-box retriever, but humans must still adjudicate high-stakes decisions.
+
+\textbf{Equity.} In African and under-resourced contexts, documentation burdens are high while ML operations budgets are often low~\cite{hu2025nlpafrica}.
+Vector-free retrieval reduces dependence on managed embedding indexes and recurring API spend, but fairness still hinges on whose conditions appear in guide terms, how silence across long gaps is phrased, and whether assistive text is presented as adjunct to chart review rather than a substitute.
+
+\textbf{Dual-use and labelling.} Misconfiguration or stale taxonomies could still mislead readers; staged rollout, monitoring, and clear UI labelling that summaries are assistive remain essential.

@@ -117,6 +117,7 @@ FormattingGuidelines-IJCAI-ECAI-26/*.fdb_latexmk
 FormattingGuidelines-IJCAI-ECAI-26/*.fls
 FormattingGuidelines-IJCAI-ECAI-26/*.toc
 FormattingGuidelines-IJCAI-ECAI-26/*.pdf*
+AutomAI-IJCAI-ECAI-2026-latext/*.pdf*
 
 # Logs and temp
 *.log
@@ -127,3 +128,6 @@ logs/
 temp/
 tmp/
 .temp/
+
+desktop.ini
+automai_best_response.json

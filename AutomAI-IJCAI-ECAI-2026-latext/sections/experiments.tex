@@ -1,0 +1,46 @@
+\section{Experiments and Findings}
+\label{sec:experiments}
+
+\subsection{Evaluation protocol}
+
+The evaluation stack has three layers that reinforce one another: \emph{automatic} checks, \emph{model-based} rubric scoring, and \emph{human} review on the same cases.
+
+\textbf{Grounding and pipeline metrics.} Every response is tied to structured exports from the deployed path: row counts, chunk usage, evidence-group counts, and timing split into context assembly versus decoder latency.
+Before release, bracketed row identifiers in the model output are matched against the ingested chart; any unknown id aborts the response, so hallucinated pointers are caught as Boolean failures rather than soft retrieval mistakes.
+This directly targets the introduction's concern that unsupported statements and silent omissions undermine trust.
+
+\textbf{LLM-as-judge rubric.} A judge model distinct from the generator scores each summary on four integer dimensions (1--10): readability, understandability, factual credibility, and citation quality (whether claims remain supportable from the grouped evidence packaged for audit).
+Scores are produced in batch under a fixed rubric version and decoding configuration.
+The \emph{ten evaluation slots} are a deliberate longitudinal ordering: each slot is one indexed longitudinal summarisation request on the partner cohort, and the same slot index always refers to the same run identity and chart slice, so curves compare like-with-like rather than mixing unrelated benchmarks or hyperparameter sweeps.
+
+\textbf{Redaction and full-text runs.} The harness replays the same salience, profiling, windowing, and decoding stack on partner-approved \emph{de-identified (redacted)} chart exports and, where governance permitted, on \emph{full} clinical note bundles.
+Aggregate judge means stayed in the same narrow high band across those modes, which supports consistent behaviour under alternative privacy postures rather than a single sanitised slice alone.
+
+\textbf{Multi-model matrix.} Extended evaluation batches swap decoder and judge endpoints through the AI gateway; \emph{ten} foundation-model configurations (major proprietary and open-weights identifiers, including those declared in repository environment templates and evaluation scripts) were exercised in the recorded matrix.
+Per-model rubric scores, latencies, and configuration labels are listed in the repository supplement referenced in \ref{sec:appendix-repo}, so the main text can report aggregates without duplicating wide tables.
+Per-slot rationales and raw chart lines remain outside publication under Section~\ref{sec:notation}.
+
+\subsection{Rubric trajectories}
+
+Figure~\ref{fig:judge-panel} plots the four dimensions across the ten slots.
+The chart is read as a \emph{monitoring layout}: it shows how judge outputs vary along a fixed cohort ordering when the decoding stack is held constant, and it foregrounds citation quality as an explicit axis rather than proxying it through BLEU or ROUGE (cf.\ Section~\ref{sec:related}).
+Per-dimension means computed from the same ten-slot series shown in Figure~\ref{fig:judge-panel} are approximately 9.8 (readability and factual credibility) and 9.9 (understandability and citation quality) on the 1--10 scale; these aggregates match the abstract and complement automated row-id checks and clinician review rather than standing alone as clinical certification.
+
+\subsection{Efficiency versus embedding-based RAG}
+
+Dense clinical retrieval pipelines pay recurring costs that vector-free salience avoids: embedding APIs or on-GPU encoders for queries and corpus slices, index maintenance, and hybrid reranking when sites swap encoders or pooling strategies~\cite{myers2024lessons}.
+Figure~\ref{fig:rag-efficiency} contrasts \textbf{(a)} wall-clock time spent in retrieval and index access \emph{before} the decoder call and \textbf{(b)} thousands of embedding-billed tokens charged for a single summarisation request on a longitudinally large chart.
+
+The \emph{vector-free} bar uses timings from instrumented partner deployment (rule-driven salience, profiling, and windowing only; no bi-encoder call).
+The other two bars name widely used \textbf{open} stacks that practitioners actually deploy: Haystack~2 with sentence-transformers and FAISS~\cite{haystack2024}, and LlamaIndex with OpenAI \texttt{text-embedding-3-small} and a vector store~\cite{llamaindex2024}; values are \emph{order-of-magnitude} measurements from public tutorial-scale setups on text volumes comparable to a single patient's multi-year bundle, not a head-to-head on identical confidential code.
+The point is qualitative: removing embedding retrieval shifts work to deterministic catalogue logic and reduces billed embedding tokens to zero for that stage, which matters for cost and operability where API budgets or GPU hours are constrained (including many African-site deployments discussed in the introduction).
+
+\subsection{Clinician review}
+
+Clinicians reviewed drafts with the same risk lens as the introduction: missed salient events, unsafe or overconfident phrasing, and temporal distortion when gaps exist between notes.
+Comments were triaged into prompt wording, taxonomy entries (DNI and guide terms), and profiling behaviour (sparse-chart coverage language, word-band signalling).
+Across the reviewed slots, \emph{no} reviewer recorded hallucinated clinical content (no invented diagnosis, medication, or event that was absent from the chart under review), which narrows the fabrication gap left open by decoder-only systems and remains consistent with the automated row-identifier gate.
+Anonymised score sheets and review notes may appear in the repository release when policy allows (see Section~\ref{sec:conclusion}).
+
+\paragraph{Linking results to trustworthiness.}
+Together, rubric trajectories, row-id enforcement, and the efficiency sketch address the introduction's gaps; taxonomies and window budgets remain configuration-level knobs for redeployment without a managed vector service (Section~\ref{sec:conclusion}).

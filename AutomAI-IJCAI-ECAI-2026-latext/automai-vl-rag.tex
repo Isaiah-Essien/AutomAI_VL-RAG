@@ -1,0 +1,111 @@
+%%%% automai-vl-rag.tex — Deep Learning Indaba 2026 paper (IJCAI--ECAI 26 style)
+%%%% Build from this directory: pdflatex automai-vl-rag && bibtex automai-vl-rag && pdflatex automai-vl-rag && pdflatex automai-vl-rag
+%%%% (or: latexmk -pdf automai-vl-rag.tex)
+%%%% Reference copy of official instructions: ijcai26.tex (do not delete).
+
+\typeout{AutoMAI VL-RAG / DLI 2026 paper (IJCAI--ECAI 26 style)}
+
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+
+\usepackage{ijcai26}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{soul}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+% Allow equation breaks in narrow two-column layout (ijcai26 is \twocolumn).
+\allowdisplaybreaks[1]
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage[switch,columnwise,mathlines]{lineno}
+
+% Tighter float spacing so wide evaluation figures do not strand Section~6 on the last page.
+\setlength{\textfloatsep}{7pt plus 3pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 3pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+
+% Comment out for camera-ready (see ijcai26.tex).
+\linenumbers
+\runningpagewiselinenumbers
+
+\urlstyle{same}
+
+\newtheorem{example}{Example}
+\newtheorem{theorem}{Theorem}
+% Unnumbered run-in headings without bold (IJCAI \paragraph is bold by default).
+\newcommand{\runin}[1]{\par\smallskip\noindent{#1}\kern0.35em}
+
+% Required by IJCAI template; do not put title or authors here.
+\pdfinfo{
+/TemplateVersion (IJCAI.2026.0)
+}
+
+\title{Vector-Free Retrieval for Grounded Longitudinal Large Language Model Generation:\\A Deterministic Salience Pipeline for High-Stakes Summarisation of Clinical Data}
+
+% Double-blind: \author{...} cannot be empty (LaTeX \maketitle). Replace with full author block after acceptance.
+\author{Anonymous authors}
+
+\begin{document}
+% Avoid huge vertical glue between abstract and Section 1 on page 1 (ijcai26 sets \flushbottom).
+\raggedbottom
+
+\maketitle
+
+\input{sections/abstract}
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/method}
+
+% Evaluation figures: one double-column row (was two stacked figure* blocks) to save vertical space.
+\begin{figure*}[t]
+  \vspace{-0.35\baselineskip}
+  \centering
+  % Same width/height for (a) and (b). Slightly wider minipages than 0.49 help the wide cost PNG (b) scale by column width.
+  \begin{minipage}[t]{0.491\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.167\textheight,keepaspectratio]{figures/judge_scores_lines}\\[-0.1em]
+    {\footnotesize\textbf{(a)} Judge rubrics (1--10) over ten slots.}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.491\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.167\textheight,keepaspectratio]{figures/rag_retrieval_cost_comparison}\\[-0.1em]
+    {\footnotesize\textbf{(b)} Retrieval time and embedding tokens before decode.}
+  \end{minipage}
+  \vspace{0.15em}
+  \caption{\textbf{(a)} Batch LLM-judge scores on four rubric dimensions across ten fixed evaluation slots (1--10); layout follows Section~\ref{sec:experiments}; headline means are not read from the figure alone. \textbf{(b)} Estimated retrieval-phase cost: wall-clock before decoding and embedding-billed tokens (thousands). Vector-free timings from instrumented deployment; Haystack~\protect\cite{haystack2024} and LlamaIndex~\protect\cite{llamaindex2024} points follow open tutorial-scale setups at comparable text volume, not identical confidential code. See Section~\ref{sec:experiments}.}
+  \label{fig:judge-panel}
+  \label{fig:rag-efficiency}
+  \vspace{-0.35\baselineskip}
+\end{figure*}
+
+\input{sections/experiments}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\nolinenumbers
+\input{sections/appendix}
+\begingroup
+\footnotesize
+\setlength{\itemsep}{0pt plus 0.1pt}
+\setlength{\parsep}{0pt}
+\setlength{\parskip}{0pt}
+\bibliographystyle{named}
+\bibliography{automai-vl-rag}
+\endgroup
+
+\end{document}
