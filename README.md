@@ -158,6 +158,24 @@ python -m evaluation -n myrun -o evaluation/outputs 50,51
 python -m evaluation.plot_results path/to/run.csv --output-dir evaluation/outputs
 ```
 
+### Paper judge export and diagrams (repository root)
+
+With a valid `.env` (gateway key and full config), regenerate rubric scores:
+
+```bash
+python scripts/run_paper_judge_export.py
+```
+
+Writes `evaluation_paper_export.csv` and `evaluation_paper_judge_raw.jsonl`.
+
+Optional Seaborn plots from the export (line chart of rubric scores; illustrative RAG cost comparison vs open Haystack/LlamaIndex-style stacks):
+
+```bash
+python scripts/paper_diagrams_seaborn.py
+```
+
+Writes PNGs under `diagrams/paper/`.
+
 ---
 
 ## Case note import

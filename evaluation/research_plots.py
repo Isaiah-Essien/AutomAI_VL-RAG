@@ -1,7 +1,7 @@
 """
 Cumulative research figures: seaborn + optional wordcloud across all evaluated patients.
 
-Plots are **not** per-patient time series; they aggregate runs (LAS × variant) so you see
+Plots are **not** per-patient time series; they aggregate runs (LAS × variant) to show
 distribution and pooled text suitable for papers comparing windowing / generation settings.
 """
 from __future__ import annotations

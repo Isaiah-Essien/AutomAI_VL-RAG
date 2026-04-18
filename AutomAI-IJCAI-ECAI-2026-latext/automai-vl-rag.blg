@@ -1,0 +1,48 @@
+This is BibTeX, Version 0.99d
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: automai-vl-rag.aux
+Reallocating 'name_of_file' (item size: 1) to 6 items.
+The style file: named.bst
+Reallocating 'name_of_file' (item size: 1) to 15 items.
+Database file #1: automai-vl-rag.bib
+You've used 16 entries,
+            2439 wiz_defined-function locations,
+            636 strings with 8881 characters,
+and the built_in function-call counts, 8447 in all, are:
+= -- 791
+> -- 621
+< -- 4
++ -- 233
+- -- 230
+* -- 761
+:= -- 1419
+add.period$ -- 51
+call.type$ -- 16
+change.case$ -- 179
+chr.to.int$ -- 16
+cite$ -- 16
+duplicate$ -- 238
+empty$ -- 469
+format.name$ -- 247
+if$ -- 1665
+int.to.chr$ -- 1
+int.to.str$ -- 0
+missing$ -- 10
+newline$ -- 83
+num.names$ -- 48
+pop$ -- 183
+preamble$ -- 1
+purify$ -- 195
+quote$ -- 0
+skip$ -- 217
+stack$ -- 0
+substring$ -- 282
+swap$ -- 65
+text.length$ -- 4
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 128
+warning$ -- 0
+while$ -- 49
+width$ -- 17
+write$ -- 208

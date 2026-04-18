@@ -1,0 +1,131 @@
+\begin{thebibliography}{}
+
+\bibitem[\protect\citeauthoryear{Adams \bgroup \em et al.\egroup
+  }{2023}]{adams2023meta}
+Griffin Adams, Jason Zucker, and No{\'e}mie Elhadad.
+\newblock A meta-evaluation of faithfulness metrics for long-form
+  hospital-course summarization.
+\newblock In {\em Proceedings of the 8th Machine Learning for Healthcare
+  Conference}, volume 219 of {\em Proceedings of Machine Learning Research},
+  pages 2--30. PMLR, 2023.
+
+\bibitem[\protect\citeauthoryear{Adams \bgroup \em et al.\egroup
+  }{2024}]{speer2024}
+Griffin Adams, Jason Zucker, and No{\'e}mie Elhadad.
+\newblock {SPEER}: Sentence-level planning of long clinical summaries via
+  embedded entity retrieval, 2024.
+\newblock Presented at COLM 2024.
+
+\bibitem[\protect\citeauthoryear{Aljohani \bgroup \em et al.\egroup
+  }{2025}]{aljohani2025trust}
+Manar Aljohani, Jun Hou, Sindhura Kommu, and Xuan Wang.
+\newblock A comprehensive survey on the trustworthiness of large language
+  models in healthcare.
+\newblock In {\em Findings of the Association for Computational Linguistics:
+  EMNLP 2025}, pages 6720--6748, Suzhou, China, 2025. Association for
+  Computational Linguistics.
+
+\bibitem[\protect\citeauthoryear{Asgari \bgroup \em et al.\egroup
+  }{2025}]{asgari2025framework}
+Elham Asgari, Nina Monta{\~n}a-Brown, Magda Dubois, Saleh Khalil, Jasmine
+  Balloch, Joshua Au~Yeung, and Dominic Pimenta.
+\newblock A framework to assess clinical safety and hallucination rates of
+  {LLMs} for medical text summarisation.
+\newblock {\em npj Digital Medicine}, 8(1):57, 2025.
+
+\bibitem[\protect\citeauthoryear{Cao \bgroup \em et al.\egroup
+  }{2026}]{cao2026ehrrag}
+Lang Cao, Qingyu Chen, and Yue Guo.
+\newblock {EHR-RAG}: Bridging long-horizon structured electronic health records
+  and large language models via enhanced retrieval-augmented generation, 2026.
+
+\bibitem[\protect\citeauthoryear{Croxford \bgroup \em et al.\egroup
+  }{2025}]{croxford2024evaluation}
+Emma Croxford, Yanjun Gao, Nicholas Pellegrino, Karen Wong, Elliot First,
+  Graham Wills, Frank Liao, Cherodeep Goswami, Brian Patterson, and Majid
+  Afshar.
+\newblock Current and future state of evaluation of large language models for
+  medical summarization tasks.
+\newblock {\em npj Health Systems}, 2:6, 2025.
+
+\bibitem[\protect\citeauthoryear{{deepset}}{2024}]{haystack2024}
+{deepset}.
+\newblock Haystack: open framework for retrieval-augmented {NLP} pipelines.
+\newblock \url{https://haystack.deepset.ai/}, 2024.
+\newblock Open source; accessed 2026.
+
+\bibitem[\protect\citeauthoryear{Garapati and Gupta}{2025}]{garapati2025clirag}
+Keerthana Garapati and Manik Gupta.
+\newblock {CLI-RAG}: A retrieval-augmented framework for clinically structured
+  and context aware text generation with {LLMs}, 2025.
+
+\bibitem[\protect\citeauthoryear{Hu \bgroup \em et al.\egroup
+  }{2025}]{hu2025nlpafrica}
+Songbo Hu, Abigail Oppong, Ebele Mogo, Charlotte Collins, Giulia Occhini, Anna
+  Barford, and Anna Korhonen.
+\newblock Natural language processing technologies for public health in africa:
+  Scoping review.
+\newblock {\em Journal of Medical Internet Research}, 27:e68720, 2025.
+
+\bibitem[\protect\citeauthoryear{Kim \bgroup \em et al.\egroup
+  }{2025}]{kim2025medical}
+Yubin Kim, Hyewon Jeong, Shan Chen, Shuyue~Stella Li, Chanwoo Park, Mingyu Lu,
+  Kumail Alhamoud, Jimin Mun, Cristina Grau, Minseok Jung, Rodrigo Gameiro,
+  Lizhou Fan, Eugene Park, Tristan Lin, Joonsik Yoon, Wonjin Yoon, Maarten Sap,
+  Yulia Tsvetkov, Paul~Pu Liang, Xuhai Xu, Xin Liu, Chunjong Park, Hyeonhoon
+  Lee, Hae~Won Park, Daniel McDuff, Samir Tulebaev, and Cynthia Breazeal.
+\newblock Medical hallucinations in foundation models and their impact on
+  healthcare, 2025.
+
+\bibitem[\protect\citeauthoryear{Kruse \bgroup \em et al.\egroup
+  }{2025}]{kruse2025temporal}
+Maya Kruse, Shiyue Hu, Nicholas Derby, Yifu Wu, Samantha Stonbraker, Bingsheng
+  Yao, Dakuo Wang, Elizabeth Goldberg, and Yanjun Gao.
+\newblock Large language models with temporal reasoning for longitudinal
+  clinical summarization and prediction.
+\newblock In {\em Findings of the Association for Computational Linguistics:
+  EMNLP 2025}, pages 20715--20735. Association for Computational Linguistics,
+  2025.
+
+\bibitem[\protect\citeauthoryear{{LlamaIndex}}{2024}]{llamaindex2024}
+{LlamaIndex}.
+\newblock Llamaindex: data framework for {LLM} applications.
+\newblock \url{https://www.llamaindex.ai/}, 2024.
+\newblock Open source; accessed 2026.
+
+\bibitem[\protect\citeauthoryear{Myers \bgroup \em et al.\egroup
+  }{2025}]{myers2024lessons}
+Skatje Myers, Timothy~A. Miller, Yanjun Gao, Matthew~M. Churpek, Anoop
+  Mayampurath, Dmitriy Dligach, and Majid Afshar.
+\newblock Lessons learned on information retrieval in electronic health
+  records: A comparison of embedding models and pooling strategies.
+\newblock {\em Journal of the American Medical Informatics Association}, 2025.
+\newblock Preprint arXiv:2409.15163.
+
+\bibitem[\protect\citeauthoryear{Neha \bgroup \em et al.\egroup
+  }{2025}]{neha2025rag}
+Fnu Neha, Deepshikha Bhati, and Deepak~Kumar Shukla.
+\newblock Retrieval-augmented generation ({RAG}) in healthcare: A comprehensive
+  review.
+\newblock {\em AI}, 6(9):226, 2025.
+
+\bibitem[\protect\citeauthoryear{Sinsky \bgroup \em et al.\egroup
+  }{2016}]{sinsky2016allocation}
+Christine Sinsky, Lacey Colligan, Ling Li, Mirela Prgomet, Stephanie Reynolds,
+  Leanne Goeders, David Wong, Michael Tutty, and Gordon Babbott.
+\newblock Allocation of physician time in ambulatory practice: A time and
+  motion study in 4 specialties.
+\newblock {\em Annals of Internal Medicine}, 165(11):753--760, 2016.
+
+\bibitem[\protect\citeauthoryear{Van~Veen \bgroup \em et al.\egroup
+  }{2024}]{vanveen2024clinical}
+Dave Van~Veen, Cara Van~Uden, Louis Blankemeier, Jean-Benoit Delbrouck, Asad
+  Aali, Christian Bluethgen, Anuj Pareek, Malgorzata Polacin, Eduardo~Pontes
+  Reis, Anna Seehofnerova, Nidhi Rohatgi, Poonam Hosamani, William Collins,
+  Neera Ahuja, Curtis~P. Langlotz, Jason Hom, Sergios Gatidis, John Pauly, and
+  Akshay~S. Chaudhari.
+\newblock Adapted large language models can outperform medical experts in
+  clinical text summarization.
+\newblock {\em Nature Medicine}, 30:1431--1442, 2024.
+
+\end{thebibliography}

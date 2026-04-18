@@ -56,7 +56,7 @@ Legacy (still works):  --patient-ids 1,2,3
             nargs="?",
             default=None,
             metavar="IDS",
-            help="Comma-separated LAS IDs, e.g. 100,200,300 (optional if you use -a).",
+            help="Comma-separated LAS IDs, e.g. 100,200,300 (optional when using -a).",
         )
         parser.add_argument(
             "-a",

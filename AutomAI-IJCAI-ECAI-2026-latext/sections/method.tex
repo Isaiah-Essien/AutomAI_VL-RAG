@@ -1,0 +1,262 @@
+\section{Method}
+\label{sec:method}
+
+This work implements vector-free retrieval for longitudinal case-note summarisation as a single pipeline over each patient's own rows: Boolean salience from catalogues and flags, a coverage profile that sets admissible summary length and surfaces timeline gaps, dual-stream windowing to respect model context limits, one decoder call with at most one length repair, and a post-hoc pass that checks every cited row id against the ingested chart.
+The design addresses the introduction's concerns (grounding, omission risk from uncontrolled retrieval, and auditability): there is no embedding index whose ranking errors could inject wrong encounters, and every evidence line is tied to concrete row identifiers before generation begins.
+
+\subsection{End-to-end vector-free RAG flow}
+\label{sec:rag-flow}
+
+Retrieval-augmented generation (RAG) denotes \emph{retrieve then read}; here retrieval is vector-free (Boolean inclusion from $\mathcal{R}$ and taxonomy tables, no embedding rank), and generation is a large language model decoder with at most one length repair (Section~\ref{sec:windowing}).
+For one chart $\mathcal{R}$, the flow is: salience in fixed order (Section~\ref{sec:salience}), then profiling and windowing (Sections~\ref{sec:profile}--\ref{sec:windowing}), then prompt and decode with optional retry (Equation~\eqref{eq:length}), then row-id validation and grouped evidence (Section~\ref{sec:audit}).
+Table~\ref{tab:kb-inventory} catalogues the six CSV imports; Table~\ref{tab:kb-schema} gives shared columns; Figure~\ref{fig:rag-full} sketches the macro pipeline (Figures~\ref{fig:kb-flow} and~\ref{fig:method-pipeline} detail salience and control flow).
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}l p{0.48\columnwidth}@{}}
+    \toprule
+    \textbf{Branch / store} & \textbf{Role in salience} \\
+    \midrule
+    DNI (one import table) &
+      Canonical \texttt{event} strings plus synonym expansion text; match Equation~\eqref{eq:dni} against row type and details; earliest and latest citations per hit, capped. \\
+    Care Summary Guide: outcomes &
+      \texttt{item} rows for the outcomes branch (parallel schema to other branches). \\
+    Guide: interventions & Interventions branch (separate import). \\
+    Guide: risks & Risks branch. \\
+    Guide: trends & Trends branch. \\
+    Guide: patterns & Patterns branch. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Knowledge-base stores (CSV $\rightarrow$ Turso). Matching uses Equation~\eqref{eq:dni} on normalised type plus details. Row-level booleans and safeguarding are not separate imports (see Section~\ref{sec:salience}).}
+  \label{tab:kb-inventory}
+\end{table}
+
+\nolinenumbers
+\vspace{0.4\baselineskip}
+\noindent\begin{minipage}{\columnwidth}
+  \centering
+  \begin{tikzpicture}[
+    font=\fontsize{6.5pt}{7.4pt}\selectfont,
+    row/.style={rectangle, draw, rounded corners=1.6pt, inner sep=2.4pt, align=left, text width=0.92\columnwidth},
+    arr/.style={-{Stealth[length=1.2mm]}, semithick},
+  ]
+    \node[row] (r1) {\textbf{Retrieve.} Taxonomy tables (Table~\ref{tab:kb-inventory}) and $\mathcal{R}$; salience order in Figure~\ref{fig:kb-flow} (flags $\rightarrow$ DNI $\rightarrow$ five Guide branches $\rightarrow$ safeguarding $\rightarrow$ recent tail); Boolean inclusion only.};
+    \node[row, below=0.12cm of r1] (r2) {\textbf{Condition and generate.} Profile $B(n)$, gap text, word band, greedy chunks (Sections~\ref{sec:profile}--\ref{sec:windowing}); prompt + decoder; $\leq$2 decode calls including Equation~\eqref{eq:length} retry.};
+    \node[row, below=0.12cm of r2] (r3) {\textbf{Audit.} Valid row ids; grouped sentence--row evidence (Section~\ref{sec:audit}).};
+    \foreach \a/\b in {r1/r2,r2/r3} \draw[arr] (\a.south) -- (\b.north);
+  \end{tikzpicture}
+  \captionof{figure}{Macroscopic vector-free RAG: deterministic retrieval from catalogues and $\mathcal{R}$, neural decoding with bounded repair, then identifier checks and grouped citations.}
+  \label{fig:rag-full}
+\end{minipage}
+\vspace{0.4\baselineskip}
+\linenumbers
+
+\subsection{Charts and validation material}
+\label{sec:notation}
+
+Each chart is a time-ordered sequence $\mathcal{R}=(r_1,\ldots,r_n)$ sorted by encounter date with ties broken by a stable row key.
+Rows carry structured fields (type, narrative details, flags) and a unique integer row id used in prompts and in downstream citation checks.
+Salience never maps rows into a dense vector space; all retrieval is a deterministic function of the chart plus external catalogues, which is the operational meaning of ``vector-free'' in this work.
+
+\runin{Industry validation corpus (non-public).}
+Longitudinal tabular histories used for development and evaluation come from Redcar\footnote{United Kingdom health-software partner; redacted multi-year structured records and a 100-patient cohort spanning African and non-African sites. Raw data are confidential; only aggregate results may appear in publication.}.
+The remainder of this section specifies the mechanism.
+
+\subsection{Deterministic salience}
+\label{sec:salience}
+
+\paragraph{Knowledge bases (no embedding index).}
+Salience is driven by curated tabular knowledge loaded into the service database: a \emph{Do-Not-Ignore (DNI)} event list (clinical priorities that must be considered for inclusion when matched in free text) and a \emph{Care Summary Guide} split into five parallel taxonomies (outcomes, interventions, risks, trends, patterns).
+Neither catalogue is a published clinical ontology; both encode \emph{service-specific}, practitioner-derived wording that local staff are trained to recognise, imported as versioned comma-separated-value (CSV) tables so curators can update rows without code changes.
+Table~\ref{tab:kb-schema} summarises the shared column pattern; each row stores a canonical term for surface-form matching, a synonym or keyword or context column for conservative lexical expansion, optional free-text notes, and an integer position field that fixes curation order at read time.
+Rows in these tables are versioned CSV imports; at runtime they are read as ordered event or item lists, not as vectors.
+Structured boolean fields already present on each ingested case-note row (e.g.\ deceased, disability, lives-alone) are promoted to explicit evidence \emph{before} catalogue matching so rare flags cannot be skipped by text mismatch.
+Figure~\ref{fig:kb-flow} shows how those inputs join chart rows; Figure~\ref{fig:method-pipeline} situates the same logic inside end-to-end decoding.
+
+\nolinenumbers
+\vspace{0.4\baselineskip}
+\noindent\begin{minipage}{\columnwidth}
+  \centering
+  \footnotesize
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Field & DNI column & Guide column (each branch) \\
+    \midrule
+    Canonical term & \texttt{event} & \texttt{item} \\
+    Synonym / keyword / context & \texttt{synonyms\_keywords\_context} & \texttt{synonyms\_keywords\_context} \\
+    Notes (optional) & \texttt{notes} & \texttt{notes} \\
+    Ordering & \texttt{position} & \texttt{position} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \captionof{table}{Shared relational layout for DNI events and Care Summary Guide items (CSV-backed; headers match imports).}
+  \label{tab:kb-schema}
+\end{minipage}
+\vspace{0.4\baselineskip}
+\linenumbers
+
+\vspace{0.2\baselineskip}
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+    font=\fontsize{6.2pt}{7.1pt}\selectfont,
+    box/.style={rectangle, draw, rounded corners=1.4pt, minimum height=0.48cm, inner sep=1.6pt, align=center},
+    arr/.style={-{Stealth[length=1.1mm]}, semithick},
+  ]
+    \node[box] (dni) at (0,0) {DNI\\catalogue};
+    \node[box] (guide) at (1.45,0) {Care Summary\\Guide (5)};
+    \node[box] (rows) at (3.15,0) {Rows\\$\mathcal{R}$};
+    \node[box] (phi) at (1.55,-0.82) {Normalise\\$\phi$};
+    \foreach \a/\b in {dni/phi,guide/phi,rows/phi} \draw[arr] (\a) -- (\b);
+    \node[box, minimum width=3.45cm] (pipe) at (1.55,-1.85)
+      {Ordered retrieval:\ flags $\rightarrow$ DNI $\rightarrow$ guide $\rightarrow$ safeguarding $\rightarrow$ recent tail};
+    \draw[arr] (phi) -- (pipe);
+    \node[box, minimum width=2.75cm] (out) at (1.55,-2.75) {Key evidence + recent context};
+    \draw[arr] (pipe) -- (out);
+  \end{tikzpicture}
+  \caption{Taxonomies and chart text feed a single normaliser, then the fixed retrieval order in the evidence builder (structured flags first, then DNI string match, guide terms, safeguarding, recent rows).}
+  \label{fig:kb-flow}
+\end{figure}
+
+The evidence stage follows the same order as the deployed salience module: normalise text, match DNI catalogue strings against each row's type and details, emit structured-flag evidence before redundant catalogue duplication, match Care Summary Guide terms from the taxonomy tables, include safeguarding rows via a type-field keyword check, and append a short tail of the most recent rows so late information is visible even when it fails a catalogue hit.
+Each emitted line carries one or more row ids; there are no real-valued similarity scores, only inclusion or exclusion.
+
+For a catalogue label $e$ and row $r_i$, with normalised concatenated type and details written as $\psi_i$, the implementation first tests whether the normalised label text appears as a contiguous substring of $\psi_i$; if not, it requires every alphanumeric fragment from $e$ to appear in $\psi_i$.
+Let $\mathrm{tok}_{\ell\ge 3}(e)$ denote the set of alphanumeric character-sequences produced by lowercasing $e$, splitting on non-alphanumeric runs, and keeping fragments with $\ell\ge 3$ characters; this is not subword linguistic tokenisation and uses no vocabulary or embeddings. Hereafter each element of $\mathrm{tok}_{\ell\ge 3}(e)$ is called a \emph{token} for short.
+The combined indicator is
+\begin{equation}
+  \label{eq:dni}
+  \begin{split}
+    h_{\mathrm{DNI}}(e,r_i)={}& \mathbb{1}\bigl[\phi(e)\ \text{substring of}\ \psi_i\bigr] \\
+    &\quad \vee\ \mathbb{1}\bigl[\forall t\in \mathrm{tok}_{\ell\ge 3}(e):\ t\in \psi_i\bigr],
+  \end{split}
+\end{equation}
+where $\phi$ is shared lowercasing and punctuation stripping.
+Hits feed at most two dated citations per catalogue entry (earliest and latest, with caps), plus bounded text snippets.
+The assembled structure holds key evidence lists and a separate recent-context list; this is the object windowing consumes.
+
+\begin{figure}[t]
+  \centering
+  % Intrinsic chain is wider than one column; scale to \columnwidth so lineno and text stay aligned.
+  \resizebox{\columnwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\fontsize{6.8pt}{7.6pt}\selectfont,
+    box/.style={rectangle, draw, rounded corners=1.5pt, minimum height=0.52cm, minimum width=0.78cm, align=center, inner sep=1pt},
+    arr/.style={-{Stealth[length=1.2mm]}, semithick},
+  ]
+    % Two rows fit one column; avoids full-width floats.
+    \node[box] (in) at (0,0) {Rows\\$\mathcal{R}$};
+    \node[box, right=0.12cm of in] (norm) {Sort\\$\phi$};
+    \node[box, right=0.12cm of norm] (ev) {Sal.};
+    \node[box, right=0.12cm of ev] (prof) {$w$-band};
+    \node[box, right=0.12cm of prof] (win) {Win.};
+    \node[box, below=0.35cm of win, xshift=-1.15cm] (prm) {Prompt};
+    \node[box, right=0.12cm of prm] (llm) {LLM};
+    \node[box, right=0.12cm of llm] (post) {Retry};
+    \node[box, right=0.12cm of post] (aud) {Audit};
+    \foreach \a/\b in {in/norm,norm/ev,ev/prof,prof/win,win/prm,prm/llm,llm/post,post/aud} \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}%
+  }
+  \caption{Control flow for one patient: salience and profiling feed windowing, then prompt, decode, optional length retry, citation audit.}
+  \label{fig:method-pipeline}
+\end{figure}
+
+Figure~\ref{fig:method-pipeline} orders the stages; Figure~\ref{fig:word-bands} shows how note count maps to admissible word-count bands for the decoder.
+
+\subsection{Coverage profile and word bands}
+\label{sec:profile}
+
+A separate profile pass measures calendar span, consecutive inter-note gaps, and classifies chart density into sparse, moderate, or rich bands using default note-count cutoffs $(\sigma,\mu)=(2,12)$ and default word intervals $(40,80)$, $(100,160)$, and $(150,220)$.
+Long gaps above a day threshold (180 days in the default configuration) are copied into the natural-language data-coverage instructions so the model is steered away from inventing events across silent intervals, echoing the introduction's emphasis on temporal honesty and hallucination control.
+The band determines the interval $[w_{\min},w_{\max}]$ used when checking output length after decoding. With default thresholds $(\sigma,\mu)=(2,12)$,
+\begin{equation}
+  \label{eq:band}
+  B(n)=
+  \begin{cases}
+    \text{sparse}, & n\le \sigma,\\
+    \text{moderate}, & \sigma<n\le \mu,\\
+    \text{rich}, & n>\mu .
+  \end{cases}
+\end{equation}
+Figure~\ref{fig:word-bands} plots the corresponding $w_{\min}$ and $w_{\max}$ step functions against $n$ for those defaults.
+
+\begin{figure}[t]
+  \centering
+  % Axis + y-label + legend exceed \columnwidth with width=\linewidth; scale entire plot to column.
+  \resizebox{\columnwidth}{!}{%
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=8.2cm,
+      height=2.18cm,
+      scale only axis,
+      xmin=0, xmax=18,
+      ymin=35, ymax=228,
+      xlabel={$n$},
+      ylabel={words},
+      legend style={font=\fontsize{6pt}{7pt}\selectfont, at={(0.5,1.12)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=0.35em}},
+      tick label style={font=\scriptsize},
+    ]
+      \addplot[thick, blue] coordinates {(0.5,40) (2,40) (2.001,100) (12,100) (12.001,150) (18,150)};
+      \addlegendentry{$w_{\min}$}
+      \addplot[thick, red!75!black] coordinates {(0.5,80) (2,80) (2.001,160) (12,160) (12.001,220) (18,220)};
+      \addlegendentry{$w_{\max}$}
+      \draw[dashed, gray] (axis cs:2,35) -- (axis cs:2,228);
+      \draw[dashed, gray] (axis cs:12,35) -- (axis cs:12,228);
+      % Labels between vertical guides, away from $n{=}12$ to avoid crossing text.
+      \node[font=\fontsize{6pt}{7pt}\selectfont, fill=white, inner sep=0.6pt] at (axis cs:1,125) {sparse};
+      \node[font=\fontsize{6pt}{7pt}\selectfont, fill=white, inner sep=0.6pt] at (axis cs:6.8,125) {moderate};
+      \node[font=\fontsize{6pt}{7pt}\selectfont, fill=white, inner sep=0.6pt] at (axis cs:14.5,125) {rich};
+    \end{axis}
+  \end{tikzpicture}%
+  }
+  \caption{Default piecewise bands for $w_{\min},w_{\max}$ versus note count $n$ (same thresholds as the service).}
+  \label{fig:word-bands}
+\end{figure}
+
+\subsection{Windowing and decoding}
+\label{sec:windowing}
+
+Structured evidence lines and optional serialisations of raw rows share one character budget per chunk (24{,}000 characters default), 2{,}000 characters of overlap between chunks, and a cap of sixteen chunks.
+Packing is greedy: flush when the next line would exceed the limit, then start the next chunk with a suffix of the previous chunk so boundaries stay readable; an extra tail chunk can be appended so the chronologically last row is not dropped.
+Overlap is syntactic (shared tail bytes), not semantic similarity; Figure~\ref{fig:chunk-overlap} sketches how only a tail segment of length $\omega$ is repeated at the next boundary.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+    font=\fontsize{6.2pt}{7.2pt}\selectfont,
+    barbase/.style={rectangle, rounded corners=1pt, minimum height=0.34cm, inner sep=1.2pt, draw=blue!55!black},
+  ]
+    \node[barbase, fill=blue!14, minimum width=2.55cm, anchor=west] (ct) at (0,0.55) {chunk $t$};
+    \node[barbase, fill=orange!35, draw=orange!70!black, minimum width=0.62cm, anchor=west] (om) at (ct.east) {};
+    \node[font=\scriptsize, anchor=south] at ($(om.north)+(0,0.04)$) {overlap $\omega$};
+    \node[barbase, fill=orange!35, draw=orange!70!black, minimum width=0.62cm, anchor=west] (op) at (0.55,-0.42) {};
+    \node[barbase, fill=blue!14, minimum width=2.55cm, anchor=west] (ctn) at (op.east) {chunk $t{+}1$};
+    \draw[-{Stealth[length=1.2mm]}, semithick] ($(om.south)+(0,-0.02)$) -- ($(op.north)+(0,0.02)$);
+  \end{tikzpicture}
+  \caption{Chunk boundary: only the tail overlaps; continuity is syntactic, not semantic similarity.}
+  \label{fig:chunk-overlap}
+\end{figure}
+The prompt stacks demographics, the data-coverage paragraph, and the chunked text.
+The decoder returns text with inline row references in the form of bracketed integer ids drawn from the ingested chart.
+The whitespace-separated word count of $y$ is written $W(y)$ (matching the implementation).
+The service compares $W(y)$ to the profile interval $[w_{\min},w_{\max}]$ and allows at most one repair pass:
+\begin{equation}
+  \label{eq:length}
+  \text{retry}=
+  \begin{cases}
+    1, & W(y)<w_{\min}\ \text{or}\ W(y)>w_{\max},\\
+    0, & \text{otherwise}.
+  \end{cases}
+\end{equation}
+If $\text{retry}=1$, a second decoding call appends the measured count and the admissible band, and requires the same facts and citations.
+
+\subsection{Audit linkage}
+\label{sec:audit}
+
+The user-facing narrative omits inline ids; internally the tagged string is split into sentences, bracketed ids are extracted with a fixed pattern, and any id not present in the chart aborts the response with an error, surfacing hallucinated pointers before release.
+The API response includes pipeline metrics (row counts, chunk usage, evidence groups), the reader-facing narrative, and grouped evidence: each narrative-aligned group lists short snippets with supporting case-note row identifiers, timestamps, and note types for audit.
+Grouped evidence rows and short snippets are derived from cited text and known catalogue labels without a second alignment model.
+Embedding-based RAG fails when the wrong chunk is ranked highly; here failure is Boolean (a cited row is missing or not), which matches the audit goal stated in the introduction.
